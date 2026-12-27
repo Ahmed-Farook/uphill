@@ -1,22 +1,23 @@
 {
-  "tag_name": "v1.16.1",
-  "body": "The play button on a task now opens Focus with that task selected.",
+  "tag_name": "v1.16.2",
+  "body": "A security update: Uphill now checks that every new version really comes from us.",
   "assets": [
     {
       "name": "Uphill-Android.apk",
-      "digest": "sha256:eb370fac46ff877a74aaec29e7e72a65a53eb7802498122180a9538baaef5402"
+      "digest": "sha256:3343bb5d69a4aacc32c5b7b44f663c9fe5a67b1ee8dd071537610699ba27e0c7"
     },
     {
       "name": "Uphill-Windows.exe",
-      "digest": "sha256:0ff741dd9e0da518988793c0b2a0cebdb667a03654453c49e63d13c2001a2f63"
+      "digest": "sha256:02cc2a24d1165552b7d9f34e891233524c1cd59bfd7f1c3ad8416a59b272511d"
     },
     {
       "name": "Uphill-Mac-Apple-Silicon.dmg",
-      "digest": "sha256:82cb22c902d9d9af9f4e36142c7853248784ed2971c2387d8671c501c4f2f960"
+      "digest": "sha256:d873840087f55a0bcadf360d0b46c15db932bad4d888fb9e1759ed7a03f68f14"
     },
     {
       "name": "Uphill-Mac-Intel.dmg",
-      "digest": "sha256:1cf98d8b0f0cf06f1a613f444d961ae30a54d77eb6a5fb007e0b7812f340bf84"
+      "digest": "sha256:140c75ab0b904494dcfbc9705a7661769e5ac2f03f9c179829d9412f06d364a0"
     }
-  ]
+  ],
+  "signature": "m581UnFJIJay4j18bJwXj1WaXY35WhWwwtwp53RVxDgLnQQa1c9IPCxLRO/trp5js0znmdJR+edLyvMPeefxAw=="
 }
