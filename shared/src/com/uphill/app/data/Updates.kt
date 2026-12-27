@@ -3,6 +3,7 @@ package com.uphill.app.data
 import com.uphill.app.platform.INSTALLER
 import com.uphill.app.platform.UPDATE_FEED
 import com.uphill.app.platform.installUpdate
+import com.uphill.app.platform.madeByUphill
 import com.uphill.app.platform.updateFolder
 import java.io.File
 import java.security.MessageDigest
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** A newer release. [summary] is the first sentence of its notes on GitHub; [sha256] is what its file must hash to. */
@@ -152,18 +154,31 @@ object Updates {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /** The release described by [json], if it is newer than [current] and has a file for this system. */
-    internal fun parse(json: String, current: String): Update? = runCatching {
+    /** The release described by [json], if it is newer than [current], has a file for this system and is Uphill's own. */
+    internal fun parse(json: String, current: String, genuine: (text: String, signature: String) -> Boolean = ::madeByUphill): Update? = runCatching {
         val release = JSONObject(json)
         val version = release.getString("tag_name").removePrefix("v")
         if (!isNewer(version, current)) return null
         val assets = release.getJSONArray("assets")
         val asset = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.getString("name") == INSTALLER } ?: return null
+        if (!genuine(signedText(version, assets), signature(release))) {
+            System.err.println("Update $version is not signed by Uphill, so it is not offered")
+            return null
+        }
         val folder = UPDATE_FEED?.substringBeforeLast("/") ?: "$DOWNLOADS/v$version"
         // The same form in update.json and in GitHub's API.
         val digest = asset.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
         Update(version, summary(release.optString("body")), "$folder/$INSTALLER", digest)
     }.getOrNull()
+
+    /** What tools/update-json.sh signs: the version and the checksum of each of its files. */
+    internal fun signedText(version: String, assets: JSONArray): String =
+        (listOf("Uphill release", version) + (0 until assets.length()).map { assets.getJSONObject(it) }.map { it.getString("name") + " " + it.optString("digest") }.sorted())
+            .joinToString("\n")
+
+    /** Has a place of its own in update.json. GitHub's API only passes on the notes, where it is hidden in a comment. */
+    private fun signature(release: JSONObject): String =
+        release.optString("signature").ifEmpty { Regex("<!-- signature: (\\S+) -->").find(release.optString("body"))?.groupValues?.get(1).orEmpty() }
 
     internal fun isNewer(version: String, than: String): Boolean {
         val a = numbers(version) ?: return false

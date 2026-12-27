@@ -3,7 +3,7 @@
 #   tools/sign-android.sh key              makes the key, once; it stays in ~/.uphill, outside this project
 #   tools/sign-android.sh <in.apk> <out.apk>
 # Up to 1.13 Uphill was signed with Android's development key. The lineage file is that key's word that the new
-# one takes over: Android 13 and later then only accept the new key, earlier ones still know the first.
+# one takes over: Android 9 and later then only accept the new key, Android 8 still knows the first.
 set -eu
 umask 077
 D="$HOME/.uphill"; KEY="$D/uphill-release.p12"; LINE="$D/lineage"; FIRST="$HOME/.android/debug.keystore"
@@ -19,6 +19,10 @@ if [ "${1:-}" = key ]; then
   keytool -list -v -keystore "$KEY" -storepass:file "$PASS" 2>/dev/null | grep -E "SHA1:"
   exit
 fi
-"$B/apksigner" sign --out "$2" --lineage "$LINE" --ks "$FIRST" --ks-pass pass:android --next-signer --ks "$KEY" --ks-pass "file:$PASS" "$1"
+[ -z "$(find "$FIRST" -perm +077)" ] || { echo "Others can read $FIRST. Run: chmod 600 $FIRST"; exit 1; }
+# Google's tool would leave Android 9 to 12 with the first key, unless told otherwise.
+"$B/apksigner" sign --out "$2" --lineage "$LINE" --rotation-min-sdk-version 28 --ks "$FIRST" --ks-pass pass:android --next-signer --ks "$KEY" --ks-pass "file:$PASS" "$1"
 rm -f "$2.idsig"
 "$B/apksigner" verify --min-sdk-version 26 "$2"
+"$B/apksigner" verify --min-sdk-version 28 --print-certs "$2" 2>/dev/null | grep -q "Signer.*certificate DN: CN=Uphill" || { echo "Android 9 and later would not get the new key"; exit 1; }
+! "$B/apksigner" verify --min-sdk-version 28 --print-certs "$2" 2>/dev/null | grep -q "Signer.*CN=Android Debug" || { echo "Android 9 and later would still accept the first key"; exit 1; }

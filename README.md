@@ -33,7 +33,7 @@ Your tasks stay on your device. To have the same ones everywhere, choose **Setti
 Uphill then keeps them in a hidden folder of your own Google Drive, and can't see your other files ([privacy](PRIVACY.md)).
 
 Uphill also asks GitHub, about once an hour while it is open, whether a newer version is out; if so, a banner at the top says what's new. Press
-**Update** and Uphill downloads the new version, checks it and installs it by itself. Android asks you to confirm the first time.
+**Update** and Uphill downloads the new version, checks that it really comes from Uphill and installs it by itself. Android asks you to confirm the first time.
 
 ## What it does
 
@@ -139,8 +139,13 @@ Installed apps read the latest GitHub release to announce updates, so every rele
 - a tag like `v1.6.0`, newer than the last;
 - notes that **open with one short, plain sentence**, which is what the banner shows;
 - the four files under the exact names in the download table above;
+- at the end of those notes, the signature that `tools/update-json.sh notes v1.8.0 notes.md folder-with-the-four-files` adds. GitHub doesn't show it;
 - **once it is public**, an updated `update.json` on `main`, which is where the apps look:
   `tools/update-json.sh v1.8.0 notes.md folder-with-the-four-files > update.json`. It holds their checksums, and the apps
   refuse a file that doesn't match, so use the very files that were uploaded. It doesn't belong on the release page.
+
+Both are signed with a key that `tools/update-json.sh key` makes once, in `~/.uphill`, next to the Android one. It never goes to GitHub, so someone
+who gets into the repository still can't hand out a fake update: the Mac and Windows apps only offer what this key has signed, and Android checks its
+own. **Keep a backup of that folder.** Without it, installed apps can't be updated anymore and everyone has to download Uphill again.
 
 To see the banner, build an "old" app: `./gradlew :desktop:run -PappVersion=1.0.0`.

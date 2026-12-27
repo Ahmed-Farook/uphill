@@ -13,6 +13,8 @@ val appVersion = providers.gradleProperty("appVersion").getOrElse("1.16.1")
 // For tests only. -PupdateFeed=http://localhost:8000/update.json installs updates from there; -PtestCopy=x
 // makes a Mac app with an identity, tasks and widget of its own, to run beside the real one.
 val updateFeed = providers.gradleProperty("updateFeed").orNull
+// The key those must be signed with, instead of Uphill's: what `UPHILL_UPDATE_KEY=/tmp/test.pem tools/update-json.sh key` prints.
+val updateKey = providers.gradleProperty("updateKey").orNull
 // -PgoogleTest=http://localhost:8000 syncs with a stand-in for Google there.
 val googleTest = providers.gradleProperty("googleTest").orNull
 // Syncing needs a client id from Google: googleClientId and googleClientSecret in ~/.gradle/gradle.properties, or these variables.
@@ -52,6 +54,7 @@ compose.desktop {
         mainClass = "com.uphill.app.MainKt"
         jvmArgs += "-Duphill.version=$appVersion"
         if (updateFeed != null) jvmArgs += "-Duphill.feed=$updateFeed"
+        if (updateFeed != null && updateKey != null) jvmArgs += "-Duphill.feed.key=$updateKey"
         if (googleTest != null) jvmArgs += "-Duphill.google.test=$googleTest"
         if (googleId.isNotEmpty()) jvmArgs += listOf("-Duphill.google.id=$googleId", "-Duphill.google.secret=$googleSecret")
         if (testCopy != null) jvmArgs += "-Duphill.folder=$macFolder"

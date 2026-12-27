@@ -3,6 +3,10 @@ package com.uphill.app.platform
 import com.uphill.app.data.Updates
 import java.io.File
 import java.io.IOException
+import java.security.KeyFactory
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 import java.util.concurrent.TimeUnit
 
 /** This system's file in every GitHub release. Installed apps look for these exact names, so they must not change. */
@@ -14,6 +18,23 @@ val INSTALLER: String = when {
 
 /** Test builds only (-PupdateFeed=…): reads update.json and the installers from there instead of GitHub. */
 val UPDATE_FEED: String? = System.getProperty("uphill.feed")
+
+/**
+ * Knows what tools/update-json.sh has signed. The other half of this key is never on GitHub, so whoever gets into
+ * the repository there still can't make the apps install something. Releases signed with another key are not offered.
+ */
+private const val KEY = "MCowBQYDK2VwAyEAK6vwuaF7zZr+JlgWZuQtlHdTTk/VO1Ysht0hAZgqyJU="
+
+fun madeByUphill(text: String, signature: String): Boolean =
+    signedWith(System.getProperty("uphill.feed.key")?.takeIf { UPDATE_FEED != null } ?: KEY, text, signature)
+
+internal fun signedWith(key: String, text: String, signature: String): Boolean = runCatching {
+    Signature.getInstance("Ed25519").run {
+        initVerify(KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(key))))
+        update(text.toByteArray())
+        verify(Base64.getDecoder().decode(signature))
+    }
+}.getOrDefault(false)
 
 /** The packaged program, or null when run from Gradle. */
 private val executable: File? = System.getProperty("jpackage.app-path")?.let(::File)

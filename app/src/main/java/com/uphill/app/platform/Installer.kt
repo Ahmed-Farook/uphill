@@ -24,6 +24,10 @@ const val UPDATE_ENDING = "Your phone may ask you to confirm. Uphill closes when
 @SuppressLint("StaticFieldLeak") // the application, which lives as long as the process
 private lateinit var app: Context
 
+/** Android makes sure of this itself: it only replaces an app with one that is signed by the same key. */
+@Suppress("UNUSED_PARAMETER")
+fun madeByUphill(text: String, signature: String): Boolean = true
+
 fun prepareUpdates(context: Context) { app = context.applicationContext }
 
 fun updateFolder(): File = File(app.cacheDir, "update")
