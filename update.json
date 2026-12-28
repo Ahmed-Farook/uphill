@@ -1,23 +1,23 @@
 {
-  "tag_name": "v1.16.2",
-  "body": "A security update: Uphill now checks that every new version really comes from us.",
+  "tag_name": "v1.17.0",
+  "body": "Focus sessions now end with a soft sound, and on Android you can see the time left in your notifications.",
   "assets": [
     {
       "name": "Uphill-Android.apk",
-      "digest": "sha256:3343bb5d69a4aacc32c5b7b44f663c9fe5a67b1ee8dd071537610699ba27e0c7"
+      "digest": "sha256:fee8ed170eb697e705a9a44bf0f0869a8c29a308a57c1fb86beaf48a4f313515"
     },
     {
       "name": "Uphill-Windows.exe",
-      "digest": "sha256:02cc2a24d1165552b7d9f34e891233524c1cd59bfd7f1c3ad8416a59b272511d"
+      "digest": "sha256:4d6f3c0d69e4fa4021d2a243f8b6b3d874be94ea87fa25375b125556a91051b0"
     },
     {
       "name": "Uphill-Mac-Apple-Silicon.dmg",
-      "digest": "sha256:d873840087f55a0bcadf360d0b46c15db932bad4d888fb9e1759ed7a03f68f14"
+      "digest": "sha256:88d597a086cfad69534a5e00b66fabdd8ecbf58a6f96162162024d3fe95e0d2a"
     },
     {
       "name": "Uphill-Mac-Intel.dmg",
-      "digest": "sha256:140c75ab0b904494dcfbc9705a7661769e5ac2f03f9c179829d9412f06d364a0"
+      "digest": "sha256:2c48ceb0dc243aafdfe1ef1be356eba4c4a943e68a1d49d69d61c969754293b2"
     }
   ],
-  "signature": "m581UnFJIJay4j18bJwXj1WaXY35WhWwwtwp53RVxDgLnQQa1c9IPCxLRO/trp5js0znmdJR+edLyvMPeefxAw=="
+  "signature": "GCA9MjUDWiYEaJ3CVgAAHv4PZ+cfrQsVgTpbQOifb3e+5QpWH/T44CCkYcXdXDq5xUuSa5gBTfS+/S9NrU+5Aw=="
 }
