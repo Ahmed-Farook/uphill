@@ -1,23 +1,23 @@
 {
-  "tag_name": "v1.17.0",
-  "body": "Focus sessions now end with a soft sound, and on Android you can see the time left in your notifications.",
+  "tag_name": "v1.18.0",
+  "body": "Pause your focus timer, add five minutes or take a break, and see the time left without opening Uphill.",
   "assets": [
     {
       "name": "Uphill-Android.apk",
-      "digest": "sha256:fee8ed170eb697e705a9a44bf0f0869a8c29a308a57c1fb86beaf48a4f313515"
+      "digest": "sha256:f1b816e33d411a24c00407e018c2b9e7f05761dab08fbc7fa0ca4604f339bf0f"
     },
     {
       "name": "Uphill-Windows.exe",
-      "digest": "sha256:4d6f3c0d69e4fa4021d2a243f8b6b3d874be94ea87fa25375b125556a91051b0"
+      "digest": "sha256:af26a169aaba0b1ba38c4d9b2123cc3cb19e6d81ca4b1c6c63ded0a037a8ff80"
     },
     {
       "name": "Uphill-Mac-Apple-Silicon.dmg",
-      "digest": "sha256:88d597a086cfad69534a5e00b66fabdd8ecbf58a6f96162162024d3fe95e0d2a"
+      "digest": "sha256:19dc0c6d383438f4a1a1876460dc5483d21c88336b01062969ea6fb61b532223"
     },
     {
       "name": "Uphill-Mac-Intel.dmg",
-      "digest": "sha256:2c48ceb0dc243aafdfe1ef1be356eba4c4a943e68a1d49d69d61c969754293b2"
+      "digest": "sha256:05f226ec42e0f2bcf6a785d18efcc9efb0df5b563231771d0d0d9ea5f986e077"
     }
   ],
-  "signature": "GCA9MjUDWiYEaJ3CVgAAHv4PZ+cfrQsVgTpbQOifb3e+5QpWH/T44CCkYcXdXDq5xUuSa5gBTfS+/S9NrU+5Aw=="
+  "signature": "kcqbINLphvXsJC/kxBwVgFdepj0hUNpovcESSvqMVT9og1T73KGkPQvs2WnJEjhixfXzIQiIhx49UFMqxDLBCQ=="
 }
