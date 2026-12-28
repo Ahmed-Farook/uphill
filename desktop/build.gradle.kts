@@ -8,7 +8,7 @@ plugins {
 }
 
 // -PappVersion=1.0.0 builds an "old" app, to see the update banner.
-val appVersion = providers.gradleProperty("appVersion").getOrElse("1.16.2")
+val appVersion = providers.gradleProperty("appVersion").getOrElse("1.17.0")
 
 // For tests only. -PupdateFeed=http://localhost:8000/update.json installs updates from there; -PtestCopy=x
 // makes a Mac app with an identity, tasks and widget of its own, to run beside the real one.
@@ -142,11 +142,15 @@ if (System.getProperty("os.name").startsWith("Mac")) {
     tasks.matching { it.name == "createDistributable" }.configureEach {
         dependsOn(widgetExtension, widgetReload)
         val contents = layout.buildDirectory.dir("compose/binaries/main/app/Uphill.app/Contents").get().asFile
+        val bell = layout.projectDirectory.file("resources/focus-done.wav").asFile
+        inputs.file(bell)
         doLast {
             listOf("PlugIns", "Frameworks").forEach { File(contents, it).mkdirs() }
             run("ditto", File(output, "Release/UphillWidget.appex").path, File(contents, "PlugIns/UphillWidget.appex").path)
             run("ditto", File(output, "libUphillReload.dylib").path, File(contents, "Frameworks/libUphillReload.dylib").path)
             run("codesign", "--force", "--sign", "-", File(contents, "Frameworks/libUphillReload.dylib").path)
+            // macOS looks for a notification's sound here, to play it when Uphill isn't running.
+            run("ditto", bell.path, File(contents, "Resources/focus-done.wav").path)
             run("codesign", "--force", "--sign", "-", contents.parent)
             run("codesign", "--verify", "--deep", "--strict", contents.parent)
         }

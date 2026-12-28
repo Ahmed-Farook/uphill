@@ -238,6 +238,8 @@ object TaskStore {
 
     fun setFocusMinutes(minutes: Int) = update { it.copy(settings = it.settings.copy(focusMinutes = minutes)) }
 
+    fun setFocusSound(on: Boolean) = update { it.copy(settings = it.settings.copy(focusSound = on)) }
+
     fun setDailyCap(cap: Int) = update { it.copy(settings = it.settings.copy(dailyCap = cap)) }
 
     fun setTheme(theme: ThemeMode) = update { it.copy(settings = it.settings.copy(theme = theme)) }
@@ -376,6 +378,7 @@ object TaskStore {
                 light = runCatching { LightMode.valueOf(it.optString("light")) }.getOrDefault(LightMode.LAMP),
                 scene = Scene.entries.firstOrNull { scene -> scene.name == it.optString("scene") } ?: plain.scene,
                 focusMinutes = it.optInt("focusMinutes", 25),
+                focusSound = it.optBoolean("focusSound", true),
                 dailyCap = it.optInt("dailyCap", MAX_TASKS_PER_DAY),
                 desktopWallpaper = it.optBoolean("desktopWallpaper"),
                 lockScreen = it.optBoolean("lockScreen"),
@@ -428,6 +431,7 @@ object TaskStore {
             put("light", s.settings.light.name)
             put("scene", s.settings.scene.name)
             put("focusMinutes", s.settings.focusMinutes)
+            put("focusSound", s.settings.focusSound)
             put("dailyCap", s.settings.dailyCap)
             put("desktopWallpaper", s.settings.desktopWallpaper)
             put("lockScreen", s.settings.lockScreen)

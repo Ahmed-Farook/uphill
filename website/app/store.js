@@ -111,7 +111,7 @@ export function clean(json) {
       ? { id: r.id, title: title(r.title), weight: whole(r.weight, 1, 3, 2), days: r.days & 127, from: r.from, changedAt: at(r.changedAt), ...time(r.time) >= 0 && { time: time(r.time) }, ...noted(r) } : null),
     settings: {
       theme: one(g.theme, ['SYSTEM', 'LIGHT', 'DARK']), light: one(g.light, ['LAMP', 'CLOCK']), scene: one(g.scene, ['MOUNTAIN', 'SNOW', 'DESERT', 'FOREST', 'OCEAN', 'CITY', 'AUTUMN']),
-      focusMinutes: whole(g.focusMinutes, 1, 180, 25), dailyCap: whole(g.dailyCap, 1, 99, 5),
+      focusMinutes: whole(g.focusMinutes, 1, 180, 25), focusSound: g.focusSound !== false, dailyCap: whole(g.dailyCap, 1, 99, 5),
     },
     focus: f && tasks.some(t => t.id === f.taskId) && at(f.startedAt) && f.endsAt > f.startedAt ? { taskId: f.taskId, startedAt: f.startedAt, endsAt: f.endsAt } : null,
   };

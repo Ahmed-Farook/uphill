@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uphill.app.data.AppState
 import com.uphill.app.data.TaskStore
+import com.uphill.app.platform.rememberNotifications
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 
@@ -81,6 +82,7 @@ fun PomodoroScreen(
         navigator.picked = null
     }
     val pick = open.firstOrNull { it.id == selected } ?: open.firstOrNull()
+    val notifications = rememberNotifications()
 
     Column(Modifier.fillMaxSize().background(P.bg).verticalScroll(rememberScrollState()).padding(contentPadding)) {
         if (focus != null) {
@@ -109,6 +111,7 @@ fun PomodoroScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
             )
             SecondaryButton("End session", Modifier.padding(horizontal = 16.dp)) { TaskStore.stopFocus() }
+            if (!notifications.allowed) Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { NotificationsOff(notifications.ask) }
         } else {
             ScreenHeader("Focus", "Pick a task. The climber pushes while you work.")
             justFinished?.let {
@@ -151,6 +154,7 @@ fun PomodoroScreen(
                     pick?.let {
                         onStart()
                         TaskStore.startFocus(it.id, state.settings.focusMinutes)
+                        notifications.askOnce() // they tell when the time is up
                     }
                 }
             }

@@ -31,6 +31,7 @@ import com.uphill.app.data.Scene
 import com.uphill.app.data.TaskStore
 import com.uphill.app.data.ThemeMode
 import com.uphill.app.platform.SYNC_AVAILABLE
+import com.uphill.app.platform.rememberFeedback
 
 /** Settings common to every platform; [extras] adds what only one of them has, and [widget] its widget's options. */
 @Composable
@@ -62,6 +63,13 @@ fun SettingsScreen(state: AppState, contentPadding: PaddingValues, version: Stri
         }
         Group("Focus length") {
             FocusLength(settings.focusMinutes)
+        }
+        Group("When focus time is up") {
+            val feedback = rememberFeedback()
+            Segmented(listOf(true, false), settings.focusSound, { if (it) "Play a sound" else "Stay silent" }, {
+                TaskStore.setFocusSound(it)
+                if (it) feedback.bell()
+            })
         }
         Group("Tasks per day", "A short list keeps the hill meaningful.") {
             NumberChoice(

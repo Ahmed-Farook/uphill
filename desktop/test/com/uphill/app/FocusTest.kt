@@ -14,13 +14,21 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import com.uphill.app.data.AppState
+import com.uphill.app.data.FocusSession
+import com.uphill.app.data.Task
 import com.uphill.app.data.TaskStore
 import com.uphill.app.data.Weight
+import com.uphill.app.data.endText
 import com.uphill.app.ui.App
 import com.uphill.app.ui.Navigator
 import com.uphill.app.ui.UphillTheme
 import java.io.File
 import java.nio.file.Files
+import javax.sound.sampled.AudioSystem
+import org.json.JSONObject
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -110,5 +118,31 @@ class FocusTest {
         rule.runOnIdle { TaskStore.toggle(TaskStore.state.value.tasks.first { it.title == "Third" }.id) }
         start()
         assertEquals("First", focused)
+    }
+
+    @Test fun onlyAFullSessionThatJustEndedIsNews() {
+        val start = 1_000_000_000L
+        val session = FocusSession(1, start, start + 60_000)
+        val task = Task(1, "Read", Weight.MEDIUM, "2026-12-28", done = true)
+        val over = AppState(tasks = listOf(task))
+        assertTrue(session.justEnded(over, session.endsAt))
+        assertTrue(session.justEnded(over, session.endsAt + 5_000))
+        assertFalse("ticked or ended early", session.justEnded(over, session.endsAt - 1))
+        assertFalse("long ago", session.justEnded(over, session.endsAt + 2 * 3600_000))
+        assertFalse("still under way", session.justEnded(over.copy(focus = session), session.endsAt))
+        assertFalse("the task isn't done", session.justEnded(over.copy(tasks = listOf(task.copy(done = false))), session.endsAt))
+        assertFalse("the task was deleted", session.justEnded(AppState(), session.endsAt))
+        assertEquals("Read is done. The boulder moved up.", endText(over, session))
+    }
+
+    @Test fun theSoundCanBeTurnedOffAndIsAFewSecondsLong() {
+        TaskStore.init(folder)
+        assertTrue(TaskStore.state.value.settings.focusSound)
+        TaskStore.setFocusSound(false)
+        TaskStore.save()
+        assertFalse(JSONObject(File(folder, "uphill.json").readText()).getJSONObject("settings").getBoolean("focusSound"))
+        TaskStore.setFocusSound(true)
+        val sound = AudioSystem.getAudioInputStream(javaClass.getResource("/focus-done.wav"))
+        assertEquals(3f, sound.frameLength / sound.format.frameRate, 0.1f)
     }
 }

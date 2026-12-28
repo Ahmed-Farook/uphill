@@ -244,6 +244,18 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { if (held) finish(fa
 
 // ---------------------------------------------------------------- Focus
 
+let speaker = null, bell = null;
+/** Browsers only let a page play sounds from a click on, so starting a session or choosing the sound gets it ready. */
+function readyBell() {
+  try { speaker ??= new AudioContext(); speaker.resume(); } catch { return; /* no sound here */ }
+  bell ??= fetch('/assets/focus-done.mp3').then(r => r.arrayBuffer()).then(b => speaker.decodeAudioData(b)).catch(() => bell = null);
+}
+async function ring() {
+  const sound = await bell;
+  if (!sound) return;
+  const play = speaker.createBufferSource(); play.buffer = sound; play.connect(speaker.destination); play.start();
+}
+
 const clockText = ms => { const n = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(n / 60); return `${m}:${String(n % 60).padStart(2, '0')}`; };
 function focus(s) {
   const f = s.focus, open = listOn(s, store.today()).filter(t => !t.done), minutes = s.settings.focusMinutes;
@@ -256,8 +268,10 @@ function focus(s) {
     h('header', { class: 'head', k: 'head' }, h('h1', null, 'Focus'), h('p', null, f ? 'The climber keeps pushing until the timer ends' : 'One task at a time')),
     h('div', { class: 'ring', k: 'ring' }, ring, h('p', null, h('b', { role: 'timer' }, clockText(f ? f.endsAt - Date.now() : minutes * 6e4)), h('span', null, task?.title ?? 'Nothing to focus on'))),
     f ? h('button', { type: 'button', class: 'go', k: 'go', onclick: store.stopFocus }, 'End session')
-      : h('button', { type: 'button', class: 'go', k: 'go', disabled: !task, onclick: () => store.focus(task.id, minutes) }, `Start ${minutes}-minute focus`),
+      : h('button', { type: 'button', class: 'go', k: 'go', disabled: !task, onclick: () => { readyBell(); store.focus(task.id, minutes); } }, `Start ${minutes}-minute focus`),
     !f && h('section', { class: 'part', k: 'length' }, h('h2', null, 'Length'), number('focusMinutes', [15, 25, 45, 60], minutes, 'min', 1, 180)),
+    !f && h('section', { class: 'part', k: 'sound' }, h('h2', null, 'When time is up'), choice('When time is up', [[true, 'Play a sound'], [false, 'Stay silent']], s.settings.focusSound, focusSound => { store.set({ focusSound }); if (focusSound) { readyBell(); ring(); } }),
+      h('p', { class: 'note' }, 'You hear it while this page is open.')),
     !f && h('section', { class: 'part', k: 'pick' }, h('h2', null, 'Task'), open.length ? h('div', { class: 'pick', role: 'radiogroup', 'aria-label': 'Task' }, open.map(t =>
       h('button', { type: 'button', role: 'radio', k: t.id, 'aria-checked': String(t === task), onclick: () => { picked = t.id; render(); } }, h('span', null, t.title), h('small', null, WEIGHTS[t.weight - 1]))))
       : h('p', { class: 'note' }, 'Everything is done, or nothing is planned yet. Add a task on Home first.')),
@@ -448,14 +462,18 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { store.refresh(); tick(); } });
 let last = store.today(), beats = 0;
 function tick() {
-  const f = store.state.focus;
+  const f = store.state.focus, s = store.state.settings;
   store.settle();
-  if (f && !store.state.focus) { const t = store.state.tasks.find(t => t.id === f.taskId); if (t?.done) toast(`${t.title} is done.`); }
+  if (f && !store.state.focus) { const t = store.state.tasks.find(t => t.id === f.taskId); if (t?.done) { toast(`${t.title} is done.`); if (s.focusSound && Date.now() - f.endsAt < 6e4) ring(); } }
   if (last !== store.today()) { last = store.today(); list = TODAY; opened = null; render(); }
   else if (store.state.focus && page === 'focus') render();
   else if (store.state.focus || ++beats % 20 === 0) { show(store.state); if (page === 'home' && calendar.state.events.length) render(); }
 }
 setInterval(tick, 1000);
+// Browsers slow that down on a page nobody looks at, but not a single timer, so a session still ends on time.
+let ending = 0, alarm = 0;
+function arm() { const at = store.state.focus?.endsAt ?? 0; if (at !== ending) { clearTimeout(alarm); ending = at; if (at) alarm = setTimeout(tick, at - Date.now() + 20); } }
+store.onChange(arm); arm();
 if (/[?&](sync|calendar)=/.test(location.search)) {
   if (/=no\b/.test(location.search)) toast('Uphill isn\u2019t connected to Google. You can try again.');
   history.replaceState(null, '', '/app/' + location.hash);

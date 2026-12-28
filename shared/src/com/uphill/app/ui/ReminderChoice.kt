@@ -117,7 +117,7 @@ fun ReminderChoice(time: Int, past: (Int) -> Boolean, onSet: (Int) -> Unit) {
 }
 
 @Composable
-private fun NotificationsOff(onAsk: () -> Unit) {
+internal fun NotificationsOff(onAsk: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Uphill can't show notifications yet.", style = Type.caption, color = P.textSecondary, modifier = Modifier.weight(1f).padding(end = 12.dp))
         PillButton("Allow", primary = true, onClick = onAsk)

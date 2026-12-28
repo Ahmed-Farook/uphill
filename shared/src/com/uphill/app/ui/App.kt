@@ -138,7 +138,7 @@ fun App(
             val left = if (focus == null) Long.MAX_VALUE else focus.endsAt - System.currentTimeMillis()
             if (focus != null && left <= 0) {
                 justFinished = state.tasks.firstOrNull { it.id == focus.taskId }?.title
-                feedback.sessionEnded()
+                feedback.sessionEnded() // a buzz in the hand; the sound comes from the Notifier
                 TaskStore.settle()
                 break
             }

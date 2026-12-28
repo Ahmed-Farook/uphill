@@ -51,6 +51,10 @@ data class FocusSession(
 ) {
     fun fraction(now: Long): Float =
         ((now - startedAt).toFloat() / (endsAt - startedAt).coerceAtLeast(1)).coerceIn(0f, 1f)
+
+    /** Whether it ran its full time and that is news: not if it was cut short, nor long after, as when the device was off. */
+    fun justEnded(state: AppState, now: Long): Boolean =
+        state.focus?.startedAt != startedAt && now - endsAt in 0..3600_000 && state.tasks.any { it.id == taskId && it.done }
 }
 
 /** Where the climb takes place. New ones go last: when two devices disagree, syncing prefers the later one, and versions that don't know it give in. */
@@ -67,6 +71,8 @@ data class Settings(
     val light: LightMode = LightMode.LAMP,
     val scene: Scene = Scene.MOUNTAIN,
     val focusMinutes: Int = 25,
+    /** Whether the end of a focus session can be heard, on this device only. */
+    val focusSound: Boolean = true,
     val dailyCap: Int = MAX_TASKS_PER_DAY,
     /** Computers only: show the live scene behind the desktop icons. Android asks the system instead. */
     val desktopWallpaper: Boolean = false,

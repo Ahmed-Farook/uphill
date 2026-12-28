@@ -106,6 +106,13 @@ test('carrying over', () => {
   next(); store.letGo(); assert.equal(store.state.tasks.length, 0);
 });
 
+test('the sound at the end of a session', () => {
+  const { store, storage } = open();
+  assert.equal(store.state.settings.focusSound, true); store.set({ focusSound: false });
+  assert.equal(open(storage).store.state.settings.focusSound, false, 'kept');
+  assert.equal(clean({ tasks: [], settings: {} }).settings.focusSound, true, 'on in older copies');
+});
+
 test('focus', () => {
   const { store, time, id } = open();
   store.add('A', 2); store.add('B', 2); store.focus(id('A'), 25);

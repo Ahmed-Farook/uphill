@@ -27,6 +27,12 @@ object Reminders {
     }
 }
 
+/** What the notification says when a focus session has run its full time. */
+const val TIME_IS_UP = "Time's up"
+
+fun endText(state: AppState, session: FocusSession): String =
+    "${state.tasks.firstOrNull { it.id == session.taskId }?.title ?: "Your task"} is done. The boulder moved up."
+
 /** Minutes since midnight as people say them: 6:30 PM. */
 fun timeText(minutes: Int): String {
     val hour = minutes / 60

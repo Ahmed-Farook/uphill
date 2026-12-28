@@ -31,21 +31,23 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** Whether reminders can be seen, how to change that, and what to tell the user about their [limits] here. */
-class Notifications(val allowed: Boolean, val limits: String, val ask: () -> Unit)
+/** Whether reminders can be seen, how to change that, and what to tell the user about their [limits] here. [askOnce] leaves a user who was asked before in peace. */
+class Notifications(val allowed: Boolean, val limits: String, val askOnce: () -> Unit, val ask: () -> Unit)
 
 private const val CHANNEL = "reminders"
 
-/** Keeps one alarm set, for the next reminder. Android wakes [ReminderReceiver] then, even if Uphill is closed. */
+/** Keeps one alarm set, for the next reminder or the end of a focus session. Android wakes [ReminderReceiver] then, even if Uphill is closed. */
 object Notifier {
+    @Synchronized
     fun refresh(context: Context) {
+        FocusNotice.follow(context)
         val alarms = context.getSystemService(AlarmManager::class.java)
         val intent = PendingIntent.getBroadcast(
             context, 0, Intent(context, ReminderReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val next = Reminders.next(TaskStore.state.value, LocalDateTime.now())
-        if (next == null) return alarms.cancel(intent)
-        val at = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val state = TaskStore.state.value
+        val reminder = Reminders.next(state, LocalDateTime.now())?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+        val at = listOfNotNull(reminder, state.focus?.endsAt).minOrNull() ?: return alarms.cancel(intent)
         if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
     }
@@ -73,13 +75,16 @@ object Notifier {
     }
 }
 
-/** Woken at the time of a reminder, and when alarms are lost or shift: a restart, an update, a change of the clock. */
+/** Woken at the time of a reminder or the end of a focus session, by the button that ends one, and when alarms are lost or shift: a restart, an update, a change of the clock. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == null) {
             TaskStore.settle()
             Notifier.showDue(context)
         }
+        if (intent.action == END_FOCUS) TaskStore.stopFocus()
+        // Saved before Android may stop the app again. A restart or an update has also taken the timer off the screen.
+        if (intent.action == null || intent.action == END_FOCUS) TaskStore.save() else FocusNotice.forget(context)
         Notifier.refresh(context)
         WidgetLight.follow(context)
     }
@@ -93,6 +98,7 @@ fun rememberNotifications(): Notifications {
     var allowed by remember { mutableStateOf(manager.areNotificationsEnabled()) }
     LifecycleResumeEffect(Unit) {
         allowed = manager.areNotificationsEnabled()
+        Notifier.refresh(context) // a timer may have been waiting to be allowed
         onPauseOrDispose { }
     }
     fun openSettings() {
@@ -100,13 +106,18 @@ fun rememberNotifications(): Notifications {
     }
     fun refusedBefore() = Build.VERSION.SDK_INT >= 33 && activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
     var refused by remember { mutableStateOf(false) }
+    var gently by remember { mutableStateOf(false) }
+    val memory = remember { context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
         allowed = yes
         // Android stops asking after a second no, and answers for the user; only its settings help then.
-        if (!yes && !refused && !refusedBefore()) openSettings()
+        if (!yes && !gently && !refused && !refusedBefore()) openSettings()
     }
-    return Notifications(allowed, "") {
+    fun ask(gentle: Boolean) {
+        gently = gentle
         refused = refusedBefore()
-        if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else openSettings()
+        memory.edit().putBoolean("asked", true).apply()
+        if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else if (!gentle) openSettings()
     }
+    return Notifications(allowed, "", askOnce = { if (!allowed && !memory.getBoolean("asked", false)) ask(gentle = true) }) { ask(gentle = false) }
 }
