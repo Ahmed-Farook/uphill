@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The focus timer in a notification: the time left, large, and under it what it is for. A paused one stands still, so it is plain text. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <Chronometer
+        android:id="@+id/running"
+        style="@style/TimerTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:countDown="true"
+        android:textSize="34sp" />
+
+    <TextView
+        android:id="@+id/paused"
+        style="@style/TimerTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="34sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/name"
+        style="@style/TimerName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

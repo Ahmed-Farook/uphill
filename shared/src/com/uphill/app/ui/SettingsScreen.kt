@@ -29,8 +29,10 @@ import com.uphill.app.data.COMFORTABLE_TASKS_PER_DAY
 import com.uphill.app.data.LightMode
 import com.uphill.app.data.Scene
 import com.uphill.app.data.TaskStore
+import com.uphill.app.data.Tone
 import com.uphill.app.data.ThemeMode
 import com.uphill.app.platform.SYNC_AVAILABLE
+import com.uphill.app.platform.SOUND_NOTE
 import com.uphill.app.platform.rememberFeedback
 
 /** Settings common to every platform; [extras] adds what only one of them has, and [widget] its widget's options. */
@@ -64,12 +66,18 @@ fun SettingsScreen(state: AppState, contentPadding: PaddingValues, version: Stri
         Group("Focus length") {
             FocusLength(settings.focusMinutes)
         }
-        Group("When focus time is up") {
+        Group("Break length", "Offered when a focus session is over.") {
+            NumberChoice(listOf(5, 10, 15, 20), settings.breakMinutes, { "$it min" }, unit = "minutes", range = 1..60, onSet = { TaskStore.setBreakMinutes(it) })
+        }
+        Group("When time is up", if (settings.focusSound) SOUND_NOTE else null) {
             val feedback = rememberFeedback()
-            Segmented(listOf(true, false), settings.focusSound, { if (it) "Play a sound" else "Stay silent" }, {
-                TaskStore.setFocusSound(it)
-                if (it) feedback.bell()
+            Segmented(Tone.entries + null, settings.focusTone.takeIf { settings.focusSound }, { it?.label ?: "Silent" }, {
+                if (it == null) { TaskStore.setFocusSound(false); feedback.hush() } else { TaskStore.setFocusTone(it); feedback.bell(it, Tone.SECONDS.first()) }
             })
+            if (settings.focusSound) {
+                VSpace(8.dp)
+                Segmented(Tone.SECONDS, settings.focusSeconds, { "$it seconds" }, { TaskStore.setFocusSeconds(it); feedback.bell(settings.focusTone, it) })
+            }
         }
         Group("Tasks per day", "A short list keeps the hill meaningful.") {
             NumberChoice(

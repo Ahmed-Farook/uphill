@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +39,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uphill.app.data.AppState
+import com.uphill.app.data.MAX_FOCUS_MINUTES
+import com.uphill.app.data.MORE_MINUTES
 import com.uphill.app.data.TaskStore
+import com.uphill.app.data.clockText
+import com.uphill.app.data.focusName
 import com.uphill.app.platform.rememberNotifications
 import java.time.LocalDate
 import kotlinx.coroutines.delay
@@ -48,12 +53,12 @@ private val FOCUS_LENGTHS = listOf(15, 25, 45, 60)
 /** The usual lengths, or any other up to three hours. */
 @Composable
 fun FocusLength(minutes: Int, modifier: Modifier = Modifier) = NumberChoice(
-    FOCUS_LENGTHS, minutes, { "$it min" }, unit = "minutes", range = 1..180, onSet = { TaskStore.setFocusMinutes(it) }, modifier = modifier,
+    FOCUS_LENGTHS, minutes, { "$it min" }, unit = "minutes", range = 1..MAX_FOCUS_MINUTES, onSet = { TaskStore.setFocusMinutes(it) }, modifier = modifier,
 )
 
 /**
- * Focus on one task against the clock. [justFinished] is the title of a task whose session has just
- * run out; the app shell watches the clock, so a session ends on time whichever tab is open.
+ * Focus on one task against the clock, or take a break. [finished] is the title of a task whose session has just
+ * run out, or the break if [rested], until [onRead]; the app shell watches the clock, so a session ends on time whichever tab is open.
  */
 @Composable
 fun PomodoroScreen(
@@ -62,8 +67,9 @@ fun PomodoroScreen(
     navigator: Navigator,
     contentPadding: PaddingValues,
     showScene: Boolean,
-    justFinished: String?,
-    onStart: () -> Unit,
+    finished: String?,
+    rested: Boolean,
+    onRead: () -> Unit,
 ) {
     val focus = state.focus
     val tasks = state.tasksOn(today)
@@ -86,42 +92,44 @@ fun PomodoroScreen(
 
     Column(Modifier.fillMaxSize().background(P.bg).verticalScroll(rememberScrollState()).padding(contentPadding)) {
         if (focus != null) {
-            val task = tasks.firstOrNull { it.id == focus.taskId }
-            val total = (focus.endsAt - focus.startedAt).coerceAtLeast(1)
-            val left = (focus.endsAt - now).coerceAtLeast(0)
-            ScreenHeader("Focus", "Pushing one rock at a time")
+            val clock = clockText(focus.left(now))
+            ScreenHeader(if (focus.isBreak) "Break" else "Focus", when { focus.isBreak -> "The boulder can wait. So can you."; focus.running -> "Pushing one rock at a time"; else -> "Paused. The climber waits for you." })
             if (showScene) SceneCard(state, Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.9f))
             Box(Modifier.fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.Center) {
-                Ring(1f - left.toFloat() / total, Modifier.size(if (M.desktop) 220.dp else 248.dp))
+                Ring(focus.fraction(now), Modifier.size(if (M.desktop) 220.dp else 248.dp))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "%d:%02d".format(left / 60_000, (left / 1000) % 60),
-                        style = Type.display.copy(fontSize = if (M.desktop) 48.sp else 56.sp, lineHeight = 60.sp, fontFeatureSettings = "tnum"),
+                        clock,
+                        style = Type.display.copy(fontSize = if (clock.length > 5) 44.sp else if (M.desktop) 48.sp else 56.sp, lineHeight = 60.sp, fontFeatureSettings = "tnum"),
                         color = P.text,
                     )
-                    Text("remaining", style = Type.caption, color = P.textSecondary)
+                    Text(if (focus.running) "remaining" else "paused", style = Type.caption, color = P.textSecondary)
                 }
             }
             Text(
-                task?.title ?: "",
+                focusName(state, focus),
                 style = Type.title,
                 color = P.text,
                 textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
             )
-            SecondaryButton("End session", Modifier.padding(horizontal = 16.dp)) { TaskStore.stopFocus() }
+            Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(if (focus.running) "Pause" else "Resume", Modifier.weight(1f)) { if (focus.running) TaskStore.pauseFocus() else TaskStore.resumeFocus() }
+                SecondaryButton("+$MORE_MINUTES min", Modifier.weight(1f)) { TaskStore.extendFocus() }
+            }
+            SecondaryButton(if (focus.isBreak) "End break" else "End session", Modifier.padding(horizontal = 16.dp)) { TaskStore.stopFocus() }
             if (!notifications.allowed) Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { NotificationsOff(notifications.ask) }
         } else {
             ScreenHeader("Focus", "Pick a task. The climber pushes while you work.")
-            justFinished?.let {
-                Text(
-                    "Done: $it. The boulder moved up.",
-                    style = Type.body,
-                    color = P.text,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).fillMaxWidth()
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(P.surface).padding(16.dp),
-                )
+            if (finished != null) Column(
+                Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.surface).padding(16.dp),
+            ) {
+                Text(if (rested) "Break's over. Ready for the next push?" else "Done: $finished. The boulder moved up.", style = Type.body, color = P.text)
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!rested) PillButton("${state.settings.breakMinutes}-minute break", primary = true) { onRead(); TaskStore.startBreak() }
+                    PillButton(if (rested) "OK" else "No break", primary = false, onClick = onRead)
+                }
             }
             if (open.isEmpty()) {
                 if (showScene) SceneCard(state, Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.6f))
@@ -152,7 +160,7 @@ fun PomodoroScreen(
                 VSpace(28.dp)
                 PrimaryButton("Start ${state.settings.focusMinutes}-minute focus", Modifier.padding(horizontal = 16.dp)) {
                     pick?.let {
-                        onStart()
+                        onRead()
                         TaskStore.startFocus(it.id, state.settings.focusMinutes)
                         notifications.askOnce() // they tell when the time is up
                     }

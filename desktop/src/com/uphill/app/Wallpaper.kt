@@ -188,7 +188,7 @@ private class WallpaperWindow(screen: Screen) {
         while (true) {
             val now = System.nanoTime()
             val moving = draw(if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f))
-            val focusing = TaskStore.state.value.focus != null
+            val focusing = TaskStore.state.value.pushing
             when {
                 // In a focus session the boulder creeps up in small steps.
                 moving && focusing && !animator.moving -> { last = 0L; delay(5_000) }
@@ -200,7 +200,7 @@ private class WallpaperWindow(screen: Screen) {
 
     private fun draw(dt: Float): Boolean {
         val (f, animating) = animator.step(SceneModel.target(TaskStore.state.value), dt)
-        val picture = if (animating && TaskStore.state.value.focus == null || animator.moving) moving else still
+        val picture = if (animating && !TaskStore.state.value.pushing || animator.moving) moving else still
         picture.draw { canvas ->
             canvas.save()
             canvas.scale(picture.width / width.toFloat(), picture.height / height.toFloat())

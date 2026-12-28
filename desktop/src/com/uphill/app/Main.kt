@@ -31,7 +31,10 @@ import androidx.compose.ui.window.application
 import com.uphill.app.data.AppState
 import com.uphill.app.data.GoogleCalendar
 import com.uphill.app.data.Sync
+import com.uphill.app.data.MORE_MINUTES
 import com.uphill.app.data.TaskStore
+import com.uphill.app.data.clockText
+import com.uphill.app.data.focusName
 import com.uphill.app.platform.HotKey
 import com.uphill.app.platform.IS_MAC
 import com.uphill.app.platform.WindowsDesktop
@@ -39,6 +42,7 @@ import com.uphill.app.platform.prepareGoogle
 import com.uphill.app.platform.prepareUpdates
 import com.uphill.app.ui.App
 import com.uphill.app.ui.Navigator
+import com.uphill.app.platform.Bell
 import com.uphill.app.platform.Notifier
 import com.uphill.app.ui.TAB_CLIMBS
 import com.uphill.app.ui.TAB_SETTINGS
@@ -77,7 +81,6 @@ fun main(args: Array<String>) {
         }
         Notifier.refresh()
     }
-    Notifier.start()
     prepareGoogle(folder)
     Sync.init(folder)
     GoogleCalendar.init(folder)
@@ -88,6 +91,11 @@ fun main(args: Array<String>) {
     val placement = WindowPlacementFile(File(folder, "window"))
     application {
         val state by TaskStore.state.collectAsState()
+        // Not any earlier: both wake the Mac's window system, which has to be set up for the menu bar first.
+        LaunchedEffect(Unit) {
+            Notifier.start(open = { showRequest(folder).writeText("") })
+            Bell.listen()
+        }
         val navigator = remember { Navigator() }
         val windowState = remember { placement.load() }
         val wallpaper = state.settings.desktopWallpaper
@@ -129,8 +137,23 @@ fun main(args: Array<String>) {
                 delay(1_000)
             }
         }
-        if (!IS_MAC && stays) {
-            Tray(painterResource("icon.png"), tooltip = "Uphill", onAction = ::show) {
+        val focus = state.focus
+        var clock by remember { mutableStateOf("") }
+        LaunchedEffect(focus) {
+            while (focus != null && !IS_MAC) {
+                clock = clockText(focus.left(System.currentTimeMillis()))
+                delay(500)
+            }
+        }
+        // On Windows a session also keeps the icon there, to pause or end it from.
+        if (!IS_MAC && (stays || focus != null)) {
+            Tray(painterResource("icon.png"), tooltip = if (focus == null) "Uphill" else "$clock ${focusName(state, focus)}".take(60), onAction = ::show) {
+                if (focus != null) {
+                    Item(if (focus.running) "Pause" else "Resume") { if (focus.running) TaskStore.pauseFocus() else TaskStore.resumeFocus() }
+                    Item("Add $MORE_MINUTES minutes") { TaskStore.extendFocus() }
+                    Item(if (focus.isBreak) "End break" else "End session") { TaskStore.stopFocus() }
+                    Separator()
+                }
                 Item("Open Uphill", onClick = ::show)
                 Item("New task") { quickAdd = true }
                 Separator()
@@ -177,7 +200,7 @@ fun main(args: Array<String>) {
         Window(
             onCloseRequest = ::close,
             visible = open,
-            title = "Uphill",
+            title = if (IS_MAC || focus == null) "Uphill" else "$clock Uphill",
             icon = if (IS_MAC) null else painterResource("icon.png"),
             state = windowState,
             onPreviewKeyEvent = { if (IS_MAC) false else shortcut(it, navigator) },
@@ -244,7 +267,10 @@ private fun FrameWindowScope.MacMenus(state: AppState, navigator: Navigator, onC
                     navigator.tab = 1
                 }
             } else {
-                Item("End Session", shortcut = KeyShortcut(Key.F, meta = true, shift = true)) { TaskStore.stopFocus() }
+                val focus = state.focus!!
+                Item(if (focus.running) "Pause" else "Resume", shortcut = KeyShortcut(Key.P, meta = true)) { if (focus.running) TaskStore.pauseFocus() else TaskStore.resumeFocus() }
+                Item("Add $MORE_MINUTES Minutes", shortcut = KeyShortcut(Key.E, meta = true)) { TaskStore.extendFocus() }
+                Item(if (focus.isBreak) "End Break" else "End Session", shortcut = KeyShortcut(Key.F, meta = true, shift = true)) { TaskStore.stopFocus() }
             }
         }
         Menu("View") {

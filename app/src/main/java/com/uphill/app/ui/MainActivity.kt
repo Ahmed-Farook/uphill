@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
                         // The bar steps aside while the keyboard is up, so the field being typed in stays in view.
                         showTabs = !WindowInsets.isImeVisible,
                         widgetSettings = { WidgetSettings(state) },
-                        settingsExtras = { WallpaperSettings() },
+                        settingsExtras = { TimerSettings(); WallpaperSettings() },
                     )
                 }
             }

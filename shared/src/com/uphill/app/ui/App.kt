@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.uphill.app.data.AppState
 import com.uphill.app.data.TaskStore
+import com.uphill.app.data.focusName
 import com.uphill.app.platform.rememberFeedback
 import java.time.LocalDate
 import java.time.LocalTime
@@ -124,7 +125,8 @@ fun App(
 ) {
     var today by remember { mutableStateOf(TaskStore.today()) }
     var evening by remember { mutableStateOf(isEvening()) }
-    var justFinished by remember { mutableStateOf<String?>(null) }
+    var finished by remember { mutableStateOf<String?>(null) }
+    var rested by remember { mutableStateOf(false) }
     val feedback = rememberFeedback()
 
     // Watches the clock: ends a focus session on time and starts a fresh list after midnight.
@@ -135,9 +137,10 @@ fun App(
             evening = isEvening()
             TaskStore.settle()
             val focus = state.focus
-            val left = if (focus == null) Long.MAX_VALUE else focus.endsAt - System.currentTimeMillis()
+            val left = if (focus == null || !focus.running) Long.MAX_VALUE else focus.left(System.currentTimeMillis())
             if (focus != null && left <= 0) {
-                justFinished = state.tasks.firstOrNull { it.id == focus.taskId }?.title
+                finished = focusName(state, focus)
+                rested = focus.isBreak
                 feedback.sessionEnded() // a buzz in the hand; the sound comes from the Notifier
                 TaskStore.settle()
                 break
@@ -162,7 +165,7 @@ fun App(
         val padding = PaddingValues(0.dp)
         Crossfade(navigator.tab, animationSpec = tween(160)) { tab -> when (tab) {
             0 -> HomeScreen(state, today, evening, navigator, padding, showScene, addFocus, onFocus = navigator::focus)
-            TAB_FOCUS -> PomodoroScreen(state, today, navigator, padding, showScene, justFinished, onStart = { justFinished = null })
+            TAB_FOCUS -> PomodoroScreen(state, today, navigator, padding, showScene, finished, rested, onRead = { finished = null })
             TAB_CLIMBS -> ClimbsScreen(state, today, navigator)
             else -> SettingsScreen(state, padding, version, widgetSettings, settingsExtras)
         } }

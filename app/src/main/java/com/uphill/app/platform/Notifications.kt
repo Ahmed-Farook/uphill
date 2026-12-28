@@ -47,7 +47,7 @@ object Notifier {
         )
         val state = TaskStore.state.value
         val reminder = Reminders.next(state, LocalDateTime.now())?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
-        val at = listOfNotNull(reminder, state.focus?.endsAt).minOrNull() ?: return alarms.cancel(intent)
+        val at = listOfNotNull(reminder, state.focus?.takeIf { it.running }?.endsAt).minOrNull() ?: return alarms.cancel(intent)
         if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
     }
@@ -75,16 +75,24 @@ object Notifier {
     }
 }
 
-/** Woken at the time of a reminder or the end of a focus session, by the button that ends one, and when alarms are lost or shift: a restart, an update, a change of the clock. */
+/** Woken at the time of a reminder or the end of a focus session, by the buttons of its timer, and when alarms are lost or shift: a restart, an update, a change of the clock. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == null) {
             TaskStore.settle()
             Notifier.showDue(context)
         }
-        if (intent.action == END_FOCUS) TaskStore.stopFocus()
-        // Saved before Android may stop the app again. A restart or an update has also taken the timer off the screen.
-        if (intent.action == null || intent.action == END_FOCUS) TaskStore.save() else FocusNotice.forget(context)
+        when (intent.action) {
+            null -> {}
+            PAUSE_FOCUS -> TaskStore.pauseFocus()
+            RESUME_FOCUS -> TaskStore.resumeFocus()
+            EXTEND_FOCUS -> TaskStore.extendFocus()
+            END_FOCUS -> TaskStore.stopFocus()
+            START_BREAK -> TaskStore.startBreak()
+            HIDE_FOCUS -> return TimerService.leave(keep = false)
+            else -> FocusNotice.forget(context) // a restart or an update has taken the timer off the screen
+        }
+        TaskStore.save() // before Android may stop the app again
         Notifier.refresh(context)
         WidgetLight.follow(context)
     }

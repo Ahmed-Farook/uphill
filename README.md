@@ -52,8 +52,10 @@ Uphill also asks GitHub, about once an hour while it is open, whether a newer ve
 - **Climbs**: a calendar of the days you finished, with your streaks and focus time.
 - **Weekly look back**: from Sunday evening Uphill sums up your week, with a picture you can save or share. Earlier weeks are in **Climbs**.
 - **Focus**: pick a task and a length (up to three hours); the climber pushes slowly while the ring
-  timer runs, and the task completes when it ends. Three soft bells tell you, or nothing if you choose **Stay silent** in Settings.
-  On Android the timer also counts down in a notification, with a button to end the session.
+  timer runs, and the task completes when it ends. Pause it, add five minutes, or take a break afterwards.
+  Bells, a marimba, a singing bowl or beeps tell you that time is up, for 3, 10 or 30 seconds, or nothing at all if you prefer.
+- **The timer outside the app**: Android shows the time left in a notification with the same buttons, and phones with Android 16 or later can also
+  show it in the status bar or in a place of their own, like Samsung's Now Bar. A Mac shows it in the menu bar, Windows by the clock.
 - **Scenes**: Mountain, Snow, Desert, Forest, Ocean, City or Autumn, in the app, on the wallpaper and on the widget.
 - **Settings**: light or dark mode, scene light that stays the same all day or follows the clock, focus length, tasks per day, and the
   live wallpaper on or off.
@@ -101,7 +103,8 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Install it wi
 | `app/…/wallpaper/UphillWallpaperService.kt` | The live wallpaper; draws only while visible, about 30 fps while moving, otherwise once a minute |
 | `shared/…/ui/` | The screens: `App.kt` (tabs and the two-pane layout), Home, Focus and Settings, and `Theme.kt` (design tokens and components) |
 | `app/…/widget/TaskWidget.kt`, `SmallWidget.kt` | The home-screen widgets |
-| `app/…/platform/FocusNotice.kt` | Android's focus timer notification, and the one that rings at the end; `tools/focus-sound.py` makes the sound |
+| `app/…/platform/FocusNotice.kt` | Android's focus timer notification, and the one that rings at the end; `TimerService.kt` keeps it ticking in the status bar; `tools/focus-sound.py` makes the sounds |
+| `desktop/widget/Timer.swift` | The Mac's menu bar timer |
 | `app/…/platform/`, `desktop/…/platform/` | What differs per system: drawing calls, haptics or sound, storage |
 | `desktop/…/Main.kt` | The desktop window, Mac menus and shortcuts |
 | `shared/…/data/QuickAdd.kt` | Understands days, times and repeats typed with a task; `tools/quick-add.txt` checks it and its twin on the web |

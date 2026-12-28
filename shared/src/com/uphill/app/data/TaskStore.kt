@@ -230,6 +230,17 @@ object TaskStore {
         s.copy(focus = FocusSession(id, now, now + minutes * 60_000L))
     }
 
+    fun startBreak() = update { s ->
+        val now = System.currentTimeMillis()
+        s.copy(focus = FocusSession(FocusSession.BREAK, now, now + s.settings.breakMinutes * 60_000L))
+    }
+
+    fun pauseFocus() = update { s -> s.copy(focus = s.focus?.pause(System.currentTimeMillis())) }
+
+    fun resumeFocus() = update { s -> s.copy(focus = s.focus?.resume(System.currentTimeMillis())) }
+
+    fun extendFocus() = update { s -> s.copy(focus = s.focus?.longer(MORE_MINUTES, System.currentTimeMillis())) }
+
     fun stopFocus() = update { it.copy(focus = null) }
 
     fun setLight(light: LightMode) = update { it.copy(settings = it.settings.copy(light = light)) }
@@ -237,6 +248,12 @@ object TaskStore {
     fun setScene(scene: Scene) = update { it.copy(settings = it.settings.copy(scene = scene)) }
 
     fun setFocusMinutes(minutes: Int) = update { it.copy(settings = it.settings.copy(focusMinutes = minutes)) }
+
+    fun setBreakMinutes(minutes: Int) = update { it.copy(settings = it.settings.copy(breakMinutes = minutes)) }
+
+    fun setFocusTone(tone: Tone) = update { it.copy(settings = it.settings.copy(focusSound = true, focusTone = tone)) }
+
+    fun setFocusSeconds(seconds: Int) = update { it.copy(settings = it.settings.copy(focusSeconds = seconds)) }
 
     fun setFocusSound(on: Boolean) = update { it.copy(settings = it.settings.copy(focusSound = on)) }
 
@@ -275,7 +292,7 @@ object TaskStore {
             commit { it }
         }
         val focus = _state.value.focus ?: return
-        if (System.currentTimeMillis() < focus.endsAt) return
+        if (!focus.isOver(System.currentTimeMillis())) return
         update { s ->
             s.copy(
                 tasks = s.tasks.map { if (it.id == focus.taskId) it.copy(done = true) else it },
@@ -299,8 +316,9 @@ object TaskStore {
         val left = after.tasks.map { it.id }.toSet()
         val shared = before.settings.light != after.settings.light || before.settings.dailyCap != after.settings.dailyCap || before.settings.scene != after.settings.scene
         val repeated = before.repeats.associateBy { it.id }
-        val session = before.focus?.takeIf { it != after.focus }
-        val minutes = session?.let { (minOf(now, it.endsAt) - it.startedAt) / 60_000 }?.toInt() ?: 0
+        // Once it is over: pausing it or giving it more time doesn't end it, and a break isn't work.
+        val session = before.focus?.takeIf { !it.isBreak && it.startedAt != after.focus?.startedAt }
+        val minutes = session?.let { it.worked(now) / 60_000 }?.toInt() ?: 0
         return after.copy(
             focused = if (session != null && minutes > 0) after.focused + (session.startedAt to minutes) else after.focused,
             repeats = after.repeats.map { r ->
@@ -369,7 +387,7 @@ object TaskStore {
             (0 until arr.length()).map { arr.getString(it) }.toSet()
         } ?: emptySet()
         val focus = json.optJSONObject("focus")?.let {
-            FocusSession(it.getLong("taskId"), it.getLong("startedAt"), it.getLong("endsAt"))
+            FocusSession(it.getLong("taskId"), it.getLong("startedAt"), it.getLong("endsAt"), it.optLong("pausedAt"), it.optLong("paused"))
         }
         val settings = json.optJSONObject("settings")?.let {
             val plain = Settings()
@@ -378,7 +396,10 @@ object TaskStore {
                 light = runCatching { LightMode.valueOf(it.optString("light")) }.getOrDefault(LightMode.LAMP),
                 scene = Scene.entries.firstOrNull { scene -> scene.name == it.optString("scene") } ?: plain.scene,
                 focusMinutes = it.optInt("focusMinutes", 25),
+                breakMinutes = it.optInt("breakMinutes", plain.breakMinutes).coerceIn(1, 60),
                 focusSound = it.optBoolean("focusSound", true),
+                focusTone = Tone.entries.firstOrNull { tone -> tone.name == it.optString("focusTone") } ?: plain.focusTone,
+                focusSeconds = it.optInt("focusSeconds").takeIf { n -> n in Tone.SECONDS } ?: plain.focusSeconds,
                 dailyCap = it.optInt("dailyCap", MAX_TASKS_PER_DAY),
                 desktopWallpaper = it.optBoolean("desktopWallpaper"),
                 lockScreen = it.optBoolean("lockScreen"),
@@ -431,7 +452,10 @@ object TaskStore {
             put("light", s.settings.light.name)
             put("scene", s.settings.scene.name)
             put("focusMinutes", s.settings.focusMinutes)
+            put("breakMinutes", s.settings.breakMinutes)
             put("focusSound", s.settings.focusSound)
+            put("focusTone", s.settings.focusTone.name)
+            put("focusSeconds", s.settings.focusSeconds)
             put("dailyCap", s.settings.dailyCap)
             put("desktopWallpaper", s.settings.desktopWallpaper)
             put("lockScreen", s.settings.lockScreen)
@@ -450,6 +474,8 @@ object TaskStore {
         s.focus?.let { f ->
             put("focus", JSONObject().apply {
                 put("taskId", f.taskId); put("startedAt", f.startedAt); put("endsAt", f.endsAt)
+                if (f.pausedAt > 0) put("pausedAt", f.pausedAt)
+                if (f.paused > 0) put("paused", f.paused)
             })
         }
     }

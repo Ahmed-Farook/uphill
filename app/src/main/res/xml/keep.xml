@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sounds at the end of a focus session are found by their names, which the build can't see. Without this it would leave them out. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/*_3,@raw/*_10,@raw/*_30" />

@@ -57,7 +57,7 @@ object SceneModel {
             total = tasks.size,
             done = tasks.count { it.done },
             hour = hour,
-            focusing = focusTask != null,
+            focusing = focusTask != null && state.pushing,
             mist = mist,
             cairns = cairns,
             streak = state.streak(today),

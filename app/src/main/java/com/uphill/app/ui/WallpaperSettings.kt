@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.uphill.app.data.AppState
+import com.uphill.app.platform.FocusNotice
 import com.uphill.app.wallpaper.UphillWallpaperService
 import com.uphill.app.widget.SmallWidgetReceiver
 import com.uphill.app.widget.TaskWidgetReceiver
@@ -91,6 +93,20 @@ fun WallpaperSettings() {
             style = Type.caption, color = P.textSecondary,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
+    }
+}
+
+/** Where the focus timer shows outside the app. Phones before Android 16 have no such place that is open to every app. */
+@Composable
+fun TimerSettings() {
+    if (Build.VERSION.SDK_INT < 36) return
+    val context = LocalContext.current
+    Group("Now Bar and status bar", "The focus timer can also show where your phone keeps live timers, like Samsung's Now Bar or the status bar. If it's missing there, allow live notifications for Uphill.") {
+        SecondaryButton("Open phone settings") {
+            FocusNotice.askAgain()
+            fun open(action: String) = runCatching { context.startActivity(Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }.isSuccess
+            open(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS) || open(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        }
     }
 }
 

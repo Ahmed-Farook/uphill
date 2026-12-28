@@ -1,5 +1,5 @@
 import { climb, paintScene, still } from '/assets/scene.js';
-import { openStore, listOn, laterThan, share, leftovers, repeatOf, repeatText, sceneOf, streak, bestStreak, focusByDay, duration, plus, week, weekStart, weekText, weekToShow, weekday, KEEP_DAYS, WEIGHTS, EVERY_DAY, MAX_NOTE, MAX_STEP, MAX_STEPS } from '/app/store.js';
+import { BREAK, MORE, TONES, left, span, worked, openStore, listOn, laterThan, share, leftovers, repeatOf, repeatText, sceneOf, streak, bestStreak, focusByDay, duration, plus, week, weekStart, weekText, weekToShow, weekday, KEEP_DAYS, WEIGHTS, EVERY_DAY, MAX_NOTE, MAX_STEP, MAX_STEPS } from '/app/store.js';
 import { readPlan, describe, dayName, timeText } from '/app/quick.js';
 import { openSync } from '/app/sync.js';
 import { openCalendar, eventsOn, eventTime, isOver, isNow } from '/app/calendar.js';
@@ -244,38 +244,49 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { if (held) finish(fa
 
 // ---------------------------------------------------------------- Focus
 
-let speaker = null, bell = null;
+let speaker = null, playing = null, finished = null;
+const bells = {};
 /** Browsers only let a page play sounds from a click on, so starting a session or choosing the sound gets it ready. */
-function readyBell() {
+function readyBell(tone = store.state.settings.focusTone) {
   try { speaker ??= new AudioContext(); speaker.resume(); } catch { return; /* no sound here */ }
-  bell ??= fetch('/assets/focus-done.mp3').then(r => r.arrayBuffer()).then(b => speaker.decodeAudioData(b)).catch(() => bell = null);
+  bells[tone] ??= fetch(`/assets/${tone.toLowerCase()}.mp3`).then(r => r.arrayBuffer()).then(b => speaker.decodeAudioData(b)).catch(() => bells[tone] = null);
 }
-async function ring() {
-  const sound = await bell;
-  if (!sound) return;
-  const play = speaker.createBufferSource(); play.buffer = sound; play.connect(speaker.destination); play.start();
+/** Each sound can follow on itself every ten thirds of a second, for the longer choices. */
+async function ring(tone = store.state.settings.focusTone, seconds = store.state.settings.focusSeconds) {
+  const mine = playing = {}, sound = await bells[tone];
+  if (!sound || playing !== mine) return;
+  playing = speaker.createBufferSource(); playing.buffer = sound; playing.loop = seconds > 3; playing.loopEnd = 10 / 3;
+  playing.connect(speaker.destination); playing.start(); playing.stop(speaker.currentTime + Math.max(seconds, 10 / 3));
 }
+/** Any click or key press silences it. */
+function hush() { try { playing?.stop?.(); } catch { /* not started */ } playing = null; }
+addEventListener('pointerdown', hush, true); addEventListener('keydown', hush, true);
 
-const clockText = ms => { const n = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(n / 60); return `${m}:${String(n % 60).padStart(2, '0')}`; };
+const clockText = ms => { const n = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(n / 3600), two = v => String(v).padStart(2, '0'); return `${h ? `${h}:${two(Math.floor(n / 60) % 60)}` : Math.floor(n / 60)}:${two(n % 60)}`; };
 function focus(s) {
   const f = s.focus, open = listOn(s, store.today()).filter(t => !t.done), minutes = s.settings.focusMinutes;
-  const task = f ? s.tasks.find(t => t.id === f.taskId) : open.find(t => t.id === picked) ?? open[0];
-  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  ring.setAttribute('viewBox', '0 0 200 200'); ring.setAttribute('aria-hidden', 'true');
-  const share = f ? (Date.now() - f.startedAt) / (f.endsAt - f.startedAt) : 0;
-  ring.innerHTML = `<circle cx="100" cy="100" r="94"/><circle class="left" cx="100" cy="100" r="94" pathLength="1" style="stroke-dashoffset:${Math.min(1, share).toFixed(4)}"/>`;
+  const rest = f?.taskId === BREAK, tone = s.settings.focusSound && s.settings.focusTone, task = f ? s.tasks.find(t => t.id === f.taskId) : open.find(t => t.id === picked) ?? open[0];
+  const dial = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  dial.setAttribute('viewBox', '0 0 200 200'); dial.setAttribute('aria-hidden', 'true');
+  const share = f ? worked(f, Date.now()) / span(f) : 0;
+  dial.innerHTML = `<circle cx="100" cy="100" r="94"/><circle class="left" cx="100" cy="100" r="94" pathLength="1" style="stroke-dashoffset:${Math.min(1, share).toFixed(4)}"/>`;
   return [
-    h('header', { class: 'head', k: 'head' }, h('h1', null, 'Focus'), h('p', null, f ? 'The climber keeps pushing until the timer ends' : 'One task at a time')),
-    h('div', { class: 'ring', k: 'ring' }, ring, h('p', null, h('b', { role: 'timer' }, clockText(f ? f.endsAt - Date.now() : minutes * 6e4)), h('span', null, task?.title ?? 'Nothing to focus on'))),
-    f ? h('button', { type: 'button', class: 'go', k: 'go', onclick: store.stopFocus }, 'End session')
-      : h('button', { type: 'button', class: 'go', k: 'go', disabled: !task, onclick: () => { readyBell(); store.focus(task.id, minutes); } }, `Start ${minutes}-minute focus`),
+    h('header', { class: 'head', k: 'head' }, h('h1', null, rest ? 'Break' : 'Focus'), h('p', null, rest ? 'The boulder can wait. So can you.' : f?.pausedAt ? 'Paused. The climber waits for you.' : f ? 'The climber keeps pushing until the timer ends' : 'One task at a time')),
+    finished && !f && h('section', { class: 'card', k: 'finished' }, h('p', null, finished.rest ? 'Break\u2019s over. Ready for the next push?' : `${finished.title} is done. The boulder moved up.`),
+      h('div', { class: 'pills' }, !finished.rest && h('button', { type: 'button', class: 'pill main', onclick: () => { finished = null; readyBell(); store.rest(); } }, `${s.settings.breakMinutes}-minute break`), h('button', { type: 'button', class: 'pill', onclick: () => { finished = null; render(); } }, finished.rest ? 'OK' : 'No break'))),
+    h('div', { class: 'ring', k: 'ring' }, dial, h('p', null, h('b', { role: 'timer' }, clockText(f ? left(f, Date.now()) : minutes * 6e4)), h('span', null, (rest ? 'Break' : task?.title ?? 'Nothing to focus on') + (f?.pausedAt ? ' (paused)' : '')))),
+    f && h('div', { class: 'pair', k: 'pair' }, h('button', { type: 'button', class: 'pill', onclick: () => { readyBell(); f.pausedAt ? store.resume() : store.pause(); } }, f.pausedAt ? 'Resume' : 'Pause'), h('button', { type: 'button', class: 'pill', onclick: store.extend }, `+${MORE} min`)),
+    f ? h('button', { type: 'button', class: 'go', k: 'go', onclick: store.stopFocus }, rest ? 'End break' : 'End session')
+      : h('button', { type: 'button', class: 'go', k: 'go', disabled: !task, onclick: () => { finished = null; readyBell(); store.focus(task.id, minutes); } }, `Start ${minutes}-minute focus`),
     !f && h('section', { class: 'part', k: 'length' }, h('h2', null, 'Length'), number('focusMinutes', [15, 25, 45, 60], minutes, 'min', 1, 180)),
-    !f && h('section', { class: 'part', k: 'sound' }, h('h2', null, 'When time is up'), choice('When time is up', [[true, 'Play a sound'], [false, 'Stay silent']], s.settings.focusSound, focusSound => { store.set({ focusSound }); if (focusSound) { readyBell(); ring(); } }),
-      h('p', { class: 'note' }, 'You hear it while this page is open.')),
+    !f && h('section', { class: 'part', k: 'sound' }, h('h2', null, 'When time is up'), choice('When time is up', [...Object.entries(TONES), [false, 'Silent']], tone, v => { store.set(v ? { focusSound: true, focusTone: v } : { focusSound: false }); if (v) { readyBell(v); ring(v, 3); } }),
+      tone && choice('How long it plays', [3, 10, 30].map(n => [n, `${n} seconds`]), s.settings.focusSeconds, focusSeconds => { store.set({ focusSeconds }); readyBell(); ring(); }),
+      h('p', { class: 'note' }, tone ? 'You hear it while this page is open. A click or a key press stops it early.' : 'Nothing is heard when time is up.')),
+    !f && h('section', { class: 'part', k: 'rest' }, h('h2', null, 'Break after a session'), number('breakMinutes', [5, 10, 15, 20], s.settings.breakMinutes, 'min', 1, 60)),
     !f && h('section', { class: 'part', k: 'pick' }, h('h2', null, 'Task'), open.length ? h('div', { class: 'pick', role: 'radiogroup', 'aria-label': 'Task' }, open.map(t =>
       h('button', { type: 'button', role: 'radio', k: t.id, 'aria-checked': String(t === task), onclick: () => { picked = t.id; render(); } }, h('span', null, t.title), h('small', null, WEIGHTS[t.weight - 1]))))
       : h('p', { class: 'note' }, 'Everything is done, or nothing is planned yet. Add a task on Home first.')),
-    h('p', { class: 'under', k: 'under' }, f ? 'The task is ticked when the time is up, also if you close this page and come back later.' : ''),
+    h('p', { class: 'under', k: 'under' }, f && !rest ? 'The task is ticked when the time is up, also if you close this page and come back later.' : ''),
   ];
 }
 
@@ -425,7 +436,7 @@ function show(s) {
   scene.set(f);
   const words = !f.total ? 'Resting in the valley' : f.done === f.total ? 'Summit reached' : `${f.done} of ${f.total} done`;
   patch($('score'), wide && f.total ? [h('b', null, percent + '%'), document.createTextNode(words)] : [document.createTextNode(f.total && f.done < f.total ? `${percent}% up · ${words}` : words)]);
-  document.title = s.focus ? `${clockText(s.focus.endsAt - Date.now())} Uphill` : 'Uphill';
+  document.title = s.focus ? `${clockText(left(s.focus, Date.now()))} Uphill` : 'Uphill';
 }
 function render() {
   if (held) return;
@@ -464,7 +475,10 @@ let last = store.today(), beats = 0;
 function tick() {
   const f = store.state.focus, s = store.state.settings;
   store.settle();
-  if (f && !store.state.focus) { const t = store.state.tasks.find(t => t.id === f.taskId); if (t?.done) { toast(`${t.title} is done.`); if (s.focusSound && Date.now() - f.endsAt < 6e4) ring(); } }
+  if (f && !store.state.focus) {
+    const t = store.state.tasks.find(t => t.id === f.taskId), rest = f.taskId === BREAK;
+    if (rest || t?.done) { finished = { rest, title: t?.title }; toast(rest ? 'Break\u2019s over.' : `${t.title} is done.`); if (s.focusSound && Date.now() - f.endsAt < 6e4) ring(); if (page === 'focus') render(); }
+  }
   if (last !== store.today()) { last = store.today(); list = TODAY; opened = null; render(); }
   else if (store.state.focus && page === 'focus') render();
   else if (store.state.focus || ++beats % 20 === 0) { show(store.state); if (page === 'home' && calendar.state.events.length) render(); }
@@ -472,7 +486,7 @@ function tick() {
 setInterval(tick, 1000);
 // Browsers slow that down on a page nobody looks at, but not a single timer, so a session still ends on time.
 let ending = 0, alarm = 0;
-function arm() { const at = store.state.focus?.endsAt ?? 0; if (at !== ending) { clearTimeout(alarm); ending = at; if (at) alarm = setTimeout(tick, at - Date.now() + 20); } }
+function arm() { const at = store.state.focus?.pausedAt ? 0 : store.state.focus?.endsAt ?? 0; if (at !== ending) { clearTimeout(alarm); ending = at; if (at) alarm = setTimeout(tick, at - Date.now() + 20); } }
 store.onChange(arm); arm();
 if (/[?&](sync|calendar)=/.test(location.search)) {
   if (/=no\b/.test(location.search)) toast('Uphill isn\u2019t connected to Google. You can try again.');

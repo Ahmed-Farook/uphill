@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bestStreak, clean, dayKey, duration, focusByDay, leftovers, listOn, openStore, plus, repeatText, sceneOf, streak, tasksOn, week, weekText, weekToShow, weekday } from '../website/app/store.js';
+import { bestStreak, clean, dayKey, duration, focusByDay, left, leftovers, listOn, openStore, plus, repeatText, sceneOf, streak, tasksOn, week, weekText, weekToShow, weekday } from '../website/app/store.js';
 import { decode, docOf, encode, join, merge } from '../website/app/sync.js';
 import { eventsOn, eventsPath, eventTime, readEvents } from '../website/app/calendar.js';
 import { describe, readPlan } from '../website/app/quick.js';
@@ -111,6 +111,22 @@ test('the sound at the end of a session', () => {
   assert.equal(store.state.settings.focusSound, true); store.set({ focusSound: false });
   assert.equal(open(storage).store.state.settings.focusSound, false, 'kept');
   assert.equal(clean({ tasks: [], settings: {} }).settings.focusSound, true, 'on in older copies');
+  const plain = clean({ tasks: [], settings: { focusTone: 'GONG', focusSeconds: 7 } }).settings;
+  assert.deepEqual([plain.focusTone, plain.focusSeconds, plain.breakMinutes], ['BELLS', 3, 5]);
+});
+
+test('pausing, more time and breaks', () => {
+  const { store, storage, time, id } = open(), wait = minutes => { time.now += minutes * 6e4; store.settle(); };
+  store.add('A', 2); store.focus(id('A'), 25); wait(10); store.pause();
+  const paused = sceneOf(store.state, new Date(time.now)); assert(!paused.focusing); wait(120);
+  assert.equal(left(store.state.focus, time.now), 15 * 6e4, 'stands still'); assert.equal(sceneOf(store.state, new Date(time.now)).progress, paused.progress);
+  assert.deepEqual(open(storage).store.state.focus, store.state.focus, 'kept'); assert.deepEqual(store.state.focused, {}, 'not over yet');
+  store.resume(); store.extend(); assert.equal(left(store.state.focus, time.now), 20 * 6e4);
+  wait(19); assert(store.state.focus); wait(1); assert.equal(store.state.focus, null); assert(store.state.tasks[0].done);
+  assert.deepEqual(Object.values(store.state.focused), [30], 'without the pause');
+  store.rest(); assert(!sceneOf(store.state, new Date(time.now)).focusing); assert.deepEqual(open(storage).store.state.focus, store.state.focus);
+  for (let i = 0; i < 50; i++) store.extend(); assert.equal(left(store.state.focus, time.now), 180 * 6e4, 'three hours at most');
+  wait(180); assert.equal(store.state.focus, null); assert.deepEqual(Object.values(store.state.focused), [30], 'a break is no work');
 });
 
 test('focus', () => {
@@ -175,7 +191,7 @@ const dice = seed => n => (seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x
 test('syncing devices always agree', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const roll = dice(seed), devices = [open(), open(), open()], docs = [];
-    devices.forEach((d, i) => { d.time.now += i; d.store.add('Shared', 1); d.store.add('Own ' + i, 2); });
+    devices.forEach((d, i) => { d.time.now += i * 10; d.store.add('Shared', 1); d.store.add('Own ' + i, 2); });
     const hear = d => { for (const text of docs) if (text) d.store.change(s => merge(s, decode(text))); };
     devices.forEach((d, i) => { d.store.change(s => join(s, docs.map(decode), d.time.now)); hear(d); docs[i] = encode(docOf(d.store.state)); });
     for (let step = 0; step < 25; step++) {

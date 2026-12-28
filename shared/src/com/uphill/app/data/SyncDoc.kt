@@ -116,7 +116,7 @@ internal fun AppState.merge(other: SyncDoc): AppState {
         },
         focused = (focused.keys + other.focused.keys).associateWith { maxOf(focused[it] ?: 0, other.focused[it] ?: 0) },
         // A task finished or deleted elsewhere needs no more focus here.
-        focus = focus?.takeIf { f -> merged.any { it.id == f.taskId && (!it.done || mine[f.taskId]?.done == true) } },
+        focus = focus?.takeIf { f -> f.isBreak || merged.any { it.id == f.taskId && (!it.done || mine[f.taskId]?.done == true) } },
     )
 }
 

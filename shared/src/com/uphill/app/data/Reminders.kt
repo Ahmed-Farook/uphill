@@ -27,11 +27,21 @@ object Reminders {
     }
 }
 
-/** What the notification says when a focus session has run its full time. */
-const val TIME_IS_UP = "Time's up"
+/** What the notification says when a focus session or a break has run its full time. */
+fun endTitle(session: FocusSession): String = if (session.isBreak) "Break's over" else "Time's up"
 
 fun endText(state: AppState, session: FocusSession): String =
-    "${state.tasks.firstOrNull { it.id == session.taskId }?.title ?: "Your task"} is done. The boulder moved up."
+    if (session.isBreak) "Ready for the next push?" else "${state.tasks.firstOrNull { it.id == session.taskId }?.title ?: "Your task"} is done. The boulder moved up."
+
+/** What the timer is for, under the time left. */
+fun focusName(state: AppState, session: FocusSession): String =
+    if (session.isBreak) "Break" else state.tasks.firstOrNull { it.id == session.taskId }?.title ?: "Focus"
+
+/** The time left as a clock shows it, 24:35 or 1:05:00. It reaches 0:00 only at the very end. */
+fun clockText(left: Long): String {
+    val s = (left.coerceAtLeast(0) + 999) / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(java.util.Locale.ENGLISH, s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(java.util.Locale.ENGLISH, s / 60, s % 60)
+}
 
 /** Minutes since midnight as people say them: 6:30 PM. */
 fun timeText(minutes: Int): String {

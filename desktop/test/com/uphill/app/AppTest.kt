@@ -89,7 +89,7 @@ class AppTest {
 
         // More than ten tasks is allowed, but only that comes with a warning.
         val warning = hasText("overloaded", substring = true)
-        rule.onAllNodesWithText("Custom")[1].performScrollTo().performClick()
+        rule.onAllNodesWithText("Custom")[2].performScrollTo().performClick()
         val cap = rule.onNodeWithContentDescription("Number of tasks")
         cap.performTextReplacement("10")
         rule.onNode(warning).assertDoesNotExist()

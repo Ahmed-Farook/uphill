@@ -34,6 +34,17 @@ export function bestStreak(s) {
   for (const day of [...s.summits].sort()) { run = last && plus(last, 1) === day ? run + 1 : 1; best = Math.max(best, run); last = day; }
   return best;
 }
+/** What a timer is on when it is a break and not a task. */
+export const BREAK = 0;
+/** The minutes that one press on the button for more time adds. */
+export const MORE = 5;
+/** What is heard at the end; the files are named after these. See tools/focus-sound.py. */
+export const TONES = { BELLS: 'Bells', MARIMBA: 'Marimba', BOWL: 'Bowl', BEEPS: 'Beeps' };
+/** A timer's time left, how long it takes in all without pauses, and how much of that is over. */
+export const left = (f, now) => Math.max(0, f.endsAt - (f.pausedAt || now));
+export const span = f => Math.max(1, f.endsAt - f.startedAt - (f.paused ?? 0));
+export const worked = (f, now) => Math.max(0, span(f) - left(f, now));
+
 export function focusByDay(s) {
   const days = {};
   for (const [at, minutes] of Object.entries(s.focused)) { const day = dayKey(new Date(+at)); days[day] = (days[day] ?? 0) + minutes; }
@@ -70,10 +81,10 @@ export function weekText(start) {
 export function sceneOf(s, now = new Date()) {
   const today = dayKey(now), tasks = tasksOn(s, today), total = tasks.reduce((n, t) => n + t.weight, 0), units = tasks.reduce((n, t) => n + t.weight * share(t), 0);
   const focus = s.focus && tasks.find(t => t.id === s.focus.taskId && !t.done);
-  const creep = focus ? focus.weight * (.9 - share(focus)) * Math.min(1, Math.max(0, (now - s.focus.startedAt) / (s.focus.endsAt - s.focus.startedAt))) : 0;
+  const creep = focus ? focus.weight * (.9 - share(focus)) * Math.min(1, Math.max(0, worked(s.focus, now) / span(s.focus))) : 0;
   const hour = now.getHours() + now.getMinutes() / 60, monthAgo = plus(today, -30);
   return {
-    progress: total ? Math.min(1, (units + creep) / total) : 0, total: tasks.length, done: tasks.filter(t => t.done).length, focusing: !!focus,
+    progress: total ? Math.min(1, (units + creep) / total) : 0, total: tasks.length, done: tasks.filter(t => t.done).length, focusing: !!focus && !s.focus.pausedAt,
     hour: s.settings.light === 'CLOCK' ? hour : null, scene: s.settings.scene, cairns: s.summits.filter(d => d >= monthAgo && d <= today).length,
     mist: tasks.length && !units ? Math.max(0, Math.min(1, (hour - 14) / 3, 22 - hour)) : 0,
   };
@@ -111,9 +122,9 @@ export function clean(json) {
       ? { id: r.id, title: title(r.title), weight: whole(r.weight, 1, 3, 2), days: r.days & 127, from: r.from, changedAt: at(r.changedAt), ...time(r.time) >= 0 && { time: time(r.time) }, ...noted(r) } : null),
     settings: {
       theme: one(g.theme, ['SYSTEM', 'LIGHT', 'DARK']), light: one(g.light, ['LAMP', 'CLOCK']), scene: one(g.scene, ['MOUNTAIN', 'SNOW', 'DESERT', 'FOREST', 'OCEAN', 'CITY', 'AUTUMN']),
-      focusMinutes: whole(g.focusMinutes, 1, 180, 25), focusSound: g.focusSound !== false, dailyCap: whole(g.dailyCap, 1, 99, 5),
+      focusMinutes: whole(g.focusMinutes, 1, 180, 25), breakMinutes: whole(g.breakMinutes, 1, 60, 5), focusSound: g.focusSound !== false, focusTone: one(g.focusTone, Object.keys(TONES)), focusSeconds: [3, 10, 30].includes(g.focusSeconds) ? g.focusSeconds : 3, dailyCap: whole(g.dailyCap, 1, 99, 5),
     },
-    focus: f && tasks.some(t => t.id === f.taskId) && at(f.startedAt) && f.endsAt > f.startedAt ? { taskId: f.taskId, startedAt: f.startedAt, endsAt: f.endsAt } : null,
+    focus: f && (f.taskId === BREAK || tasks.some(t => t.id === f.taskId)) && at(f.startedAt) && f.endsAt > f.startedAt ? { taskId: f.taskId, startedAt: f.startedAt, endsAt: f.endsAt, ...at(f.pausedAt) && { pausedAt: f.pausedAt }, ...at(f.paused) && { paused: f.paused } } : null,
   };
 }
 
@@ -155,7 +166,8 @@ function stamp(before, after, now) {
   const alike = (a, b) => (a?.note ?? '') === (b.note ?? '') && JSON.stringify(a?.steps ?? []) === JSON.stringify(b.steps ?? []);
   /** Apart from the rest, as versions before 1.13 don't know notes and steps. */
   const noted = (was, now) => alike(was, now) ? {} : { notedAt: later(was?.notedAt) };
-  const f = before.focus, minutes = f && f !== after.focus ? Math.floor((Math.min(now, f.endsAt) - f.startedAt) / 6e4) : 0;
+  // Once it is over: pausing it or giving it more time doesn't end it, and a break isn't work.
+  const f = before.focus, minutes = f && f.taskId !== BREAK && f.startedAt !== after.focus?.startedAt ? Math.floor(worked(f, now) / 6e4) : 0;
   return {
     ...after,
     focused: minutes > 0 ? { ...after.focused, [f.startedAt]: minutes } : after.focused,
@@ -212,7 +224,7 @@ export function openStore(storage, clock = Date.now) {
     settle() {
       commit(s => s);
       const f = state.focus;
-      if (f && clock() >= f.endsAt) update(s => ({ ...s, tasks: s.tasks.map(t => t.id === f.taskId ? { ...t, done: true } : t), focus: null }));
+      if (f && !f.pausedAt && clock() >= f.endsAt) update(s => ({ ...s, tasks: s.tasks.map(t => t.id === f.taskId ? { ...t, done: true } : t), focus: null }));
     },
     /** With `days` it comes back on those from the day after `day`. */
     add(title, weight, day = today(), time = -1, days = 0) {
@@ -264,6 +276,15 @@ export function openStore(storage, clock = Date.now) {
     }),
     letGo: () => update(s => without(s, new Set(leftovers(s, today()).map(t => t.id)))),
     focus: (taskId, minutes) => update(s => ({ ...s, focus: { taskId, startedAt: clock(), endsAt: clock() + minutes * 6e4 } })),
+    /** The boulder rests, and no task is ticked at the end. */
+    rest: () => update(s => ({ ...s, focus: { taskId: BREAK, startedAt: clock(), endsAt: clock() + s.settings.breakMinutes * 6e4 } })),
+    pause: () => update(s => s.focus && !s.focus.pausedAt ? { ...s, focus: { ...s.focus, pausedAt: clock() } } : s),
+    resume: () => update(s => {
+      if (!s.focus?.pausedAt) return s;
+      const { pausedAt, ...f } = s.focus, away = Math.max(0, clock() - pausedAt);
+      return { ...s, focus: { ...f, endsAt: f.endsAt + away, paused: (f.paused ?? 0) + away } };
+    }),
+    extend: () => update(s => s.focus ? { ...s, focus: { ...s.focus, endsAt: s.focus.endsAt + Math.max(0, Math.min(MORE * 6e4, 180 * 6e4 - left(s.focus, clock()))) } } : s),
     stopFocus: () => update(s => ({ ...s, focus: null })),
     set: change => update(s => ({ ...s, settings: { ...s.settings, ...change } })),
     /** For what comes from the user's other devices, which already says when it changed. */

@@ -129,6 +129,10 @@ textarea.field { height: auto; padding: 12px 14px; font: inherit; color: inherit
 .pick [aria-checked=true] small { color: inherit; opacity: .75; }
 .go { display: block; width: calc(100% - 32px); max-width: 480px; margin: 0 auto 24px; min-height: 56px; border-radius: 16px; background: var(--ink); color: var(--on-ink); font-weight: 700; text-align: center; }
 .go:disabled { opacity: .35; cursor: default; }
+.card + .ring { margin-top: 24px; }
+.pair { display: flex; gap: 10px; width: calc(100% - 32px); max-width: 480px; margin: 0 auto 10px; }
+.pair .pill { flex: 1; justify-content: center; min-height: 52px; border-radius: 16px; background: var(--surface); }
+.part > .seg + .seg { margin-top: 8px; }
 .custom { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .custom input { width: 96px; height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--surface); font-weight: 600; }
 

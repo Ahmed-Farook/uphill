@@ -16,6 +16,11 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.uphill.app.data.AppState
 import com.uphill.app.data.FocusSession
+import com.uphill.app.data.SyncDoc
+import com.uphill.app.data.Tone
+import com.uphill.app.data.clockText
+import com.uphill.app.data.endTitle
+import com.uphill.app.data.merge
 import com.uphill.app.data.Task
 import com.uphill.app.data.TaskStore
 import com.uphill.app.data.Weight
@@ -26,7 +31,6 @@ import com.uphill.app.ui.UphillTheme
 import java.io.File
 import java.nio.file.Files
 import javax.sound.sampled.AudioSystem
-import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
@@ -135,14 +139,86 @@ class FocusTest {
         assertEquals("Read is done. The boulder moved up.", endText(over, session))
     }
 
-    @Test fun theSoundCanBeTurnedOffAndIsAFewSecondsLong() {
+    @Test fun pausingStandsStillAndMoreTimeIsAdded() {
+        val minute = 60_000L
+        val start = 1_000_000_000L
+        val running = FocusSession(1, start, start + 25 * minute)
+        val paused = running.pause(start + 10 * minute)
+        assertEquals(15 * minute, paused.left(start + 200 * minute))
+        assertEquals(0.4f, paused.fraction(start + 200 * minute), 0.001f)
+        assertFalse(paused.isOver(start + 200 * minute))
+        assertEquals("already paused", paused, paused.pause(start + 11 * minute))
+        val on = paused.resume(start + 200 * minute)
+        assertEquals(15 * minute, on.left(start + 200 * minute))
+        assertEquals(25 * minute, on.length)
+        assertEquals(20 * minute, on.longer(5, start + 200 * minute).left(start + 200 * minute))
+        assertEquals("three hours at most", 180 * minute, generateSequence(on) { it.longer(5, start + 200 * minute) }.elementAt(60).left(start + 200 * minute))
+        assertTrue(on.isOver(start + 215 * minute))
+
+        // What counts as work is what was worked, once, at the end.
+        val task = Task(1, "Read", Weight.MEDIUM, "2026-12-28")
+        val now = System.currentTimeMillis()
+        val under = AppState(listOf(task), focus = FocusSession(1, now - 30 * minute, now + 5 * minute, paused = 20 * minute))
+        assertEquals(emptyMap<Long, Int>(), TaskStore.stamp(under, under.copy(focus = under.focus!!.pause(now))).focused)
+        assertEquals(listOf(10), TaskStore.stamp(under, under.copy(focus = null)).focused.values.toList())
+        assertFalse("the climber rests", under.copy(focus = under.focus!!.pause(now)).pushing)
+        assertEquals(listOf("0:00", "0:01", "24:35", "1:05:00"), listOf(0L, 1L, 24 * minute + 35_000, 65 * minute).map(::clockText))
+    }
+
+    @Test fun aBreakTicksNothingAndIsNoWork() {
+        val now = System.currentTimeMillis()
+        val rest = FocusSession(FocusSession.BREAK, now - 300_000, now)
+        val state = AppState(listOf(Task(1, "Read", Weight.MEDIUM, "2026-12-28")), focus = rest)
+        assertFalse(state.pushing)
+        assertEquals(emptyMap<Long, Int>(), TaskStore.stamp(state, state.copy(focus = null)).focused)
+        assertTrue("news, though no task is done", rest.justEnded(state.copy(focus = null), now))
+        assertEquals("Break's over", endTitle(rest))
+        assertEquals("syncing leaves it alone", rest, state.merge(SyncDoc.of(AppState())).focus)
+    }
+
+    @Test fun aSessionCanBePausedExtendedAndFollowedByABreak() {
+        show(phone = true)
+        tab("Focus"); start()
+        press("Pause"); assertFalse(TaskStore.state.value.focus!!.running)
+        val left = TaskStore.state.value.focus!!.left(0)
+        press("+5 min"); assertEquals(left + 300_000, TaskStore.state.value.focus!!.left(0))
+        TaskStore.save()
+        assertEquals("kept", TaskStore.state.value.focus, TaskStore.decode(File(folder, "uphill.json"))!!.focus)
+        press("Resume"); assertTrue(TaskStore.state.value.focus!!.running)
+        end()
+
+        rule.runOnIdle { TaskStore.startBreak() }
+        rule.mainClock.autoAdvance = false
+        settle(); settle()
+        rule.onNodeWithText("The boulder can wait. So can you.").assertExists()
+        rule.onNodeWithText("End break").performSemanticsAction(SemanticsActions.OnClick)
+        settle(); rule.mainClock.autoAdvance = true
+        assertEquals(null, TaskStore.state.value.focus)
+        assertTrue("no task is ticked", TaskStore.state.value.tasks.none { it.done })
+    }
+
+    private fun press(button: String) {
+        settle()
+        rule.onNodeWithText(button).performSemanticsAction(SemanticsActions.OnClick)
+        settle(); settle()
+    }
+
+    @Test fun theSoundCanBeChosenAndTurnedOff() {
         TaskStore.init(folder)
-        assertTrue(TaskStore.state.value.settings.focusSound)
+        TaskStore.setFocusTone(Tone.BOWL)
+        TaskStore.setFocusSeconds(10)
         TaskStore.setFocusSound(false)
         TaskStore.save()
-        assertFalse(JSONObject(File(folder, "uphill.json").readText()).getJSONObject("settings").getBoolean("focusSound"))
-        TaskStore.setFocusSound(true)
-        val sound = AudioSystem.getAudioInputStream(javaClass.getResource("/focus-done.wav"))
-        assertEquals(3f, sound.frameLength / sound.format.frameRate, 0.1f)
+        val kept = TaskStore.decode(File(folder, "uphill.json"))!!.settings
+        assertEquals(Triple(false, Tone.BOWL, 10), Triple(kept.focusSound, kept.focusTone, kept.focusSeconds))
+        File(folder, "old.json").writeText("""{"tasks":[],"settings":{"focusSound":false}}""")
+        assertEquals("as chosen before 1.18", false, TaskStore.decode(File(folder, "old.json"))!!.settings.focusSound)
+        TaskStore.setFocusTone(Tone.BELLS)
+        assertTrue("choosing one turns it on", TaskStore.state.value.settings.focusSound)
+        TaskStore.setFocusSeconds(3)
+        for (tone in Tone.entries) {
+            val sound = AudioSystem.getAudioInputStream(javaClass.getResource("/${tone.file}.wav"))
+            assertEquals(10 / 3f, sound.frameLength / sound.format.frameRate, 0.01f)
+        }
     }
 }

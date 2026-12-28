@@ -43,18 +43,62 @@ data class Task(
     companion object { const val ALMOST = 0.9f }
 }
 
-/** A running focus timer on one task. The task is completed when the timer runs out. */
+/**
+ * A focus timer on one task, which is completed when it runs out, or a break if [taskId] is [BREAK].
+ * [endsAt] moves on by as long as the timer was paused, once it goes on.
+ */
 data class FocusSession(
     val taskId: Long,
     val startedAt: Long,
     val endsAt: Long,
+    /** Since when it is paused; 0 while it runs. */
+    val pausedAt: Long = 0,
+    /** How long it was paused before that, in all. */
+    val paused: Long = 0,
 ) {
-    fun fraction(now: Long): Float =
-        ((now - startedAt).toFloat() / (endsAt - startedAt).coerceAtLeast(1)).coerceIn(0f, 1f)
+    val isBreak: Boolean get() = taskId == BREAK
+    val running: Boolean get() = pausedAt == 0L
+    /** How long it takes in all, without pauses. */
+    val length: Long get() = endsAt - startedAt - paused
+
+    fun left(now: Long): Long = (endsAt - if (running) now else pausedAt).coerceAtLeast(0)
+    fun worked(now: Long): Long = (length - left(now)).coerceAtLeast(0)
+    fun fraction(now: Long): Float = (worked(now).toFloat() / length.coerceAtLeast(1)).coerceIn(0f, 1f)
+    fun isOver(now: Long): Boolean = running && now >= endsAt
+
+    fun pause(now: Long): FocusSession = if (running) copy(pausedAt = now) else this
+    fun resume(now: Long): FocusSession {
+        if (running) return this
+        val away = (now - pausedAt).coerceAtLeast(0)
+        return copy(endsAt = endsAt + away, pausedAt = 0, paused = paused + away)
+    }
+
+    /** With more time, but no more than [MAX_FOCUS_MINUTES] still to go. */
+    fun longer(minutes: Int, now: Long): FocusSession =
+        copy(endsAt = endsAt + minOf(minutes * 60_000L, MAX_FOCUS_MINUTES * 60_000L - left(now)).coerceAtLeast(0))
 
     /** Whether it ran its full time and that is news: not if it was cut short, nor long after, as when the device was off. */
     fun justEnded(state: AppState, now: Long): Boolean =
-        state.focus?.startedAt != startedAt && now - endsAt in 0..3600_000 && state.tasks.any { it.id == taskId && it.done }
+        state.focus?.startedAt != startedAt && running && now - endsAt in 0..3600_000 && (isBreak || state.tasks.any { it.id == taskId && it.done })
+
+    companion object { const val BREAK = 0L }
+}
+
+const val MAX_FOCUS_MINUTES = 180
+/** What one press on the button for more time adds. */
+const val MORE_MINUTES = 5
+
+/** What is heard when a focus session or a break is over. The files are named after these; see tools/focus-sound.py. */
+enum class Tone(val label: String) {
+    BELLS("Bells"), MARIMBA("Marimba"), BOWL("Bowl"), BEEPS("Beeps");
+
+    val file: String get() = name.lowercase()
+
+    companion object {
+        /** For how many seconds it can go on: once, or over and over. */
+        val SECONDS = listOf(3, 10, 30)
+        fun rounds(seconds: Int): Int = if (seconds >= 30) 9 else if (seconds >= 10) 3 else 1
+    }
 }
 
 /** Where the climb takes place. New ones go last: when two devices disagree, syncing prefers the later one, and versions that don't know it give in. */
@@ -71,8 +115,11 @@ data class Settings(
     val light: LightMode = LightMode.LAMP,
     val scene: Scene = Scene.MOUNTAIN,
     val focusMinutes: Int = 25,
-    /** Whether the end of a focus session can be heard, on this device only. */
+    val breakMinutes: Int = 5,
+    /** Whether the end of a focus session can be heard, what, and for how many seconds, on this device only. */
     val focusSound: Boolean = true,
+    val focusTone: Tone = Tone.BELLS,
+    val focusSeconds: Int = 3,
     val dailyCap: Int = MAX_TASKS_PER_DAY,
     /** Computers only: show the live scene behind the desktop icons. Android asks the system instead. */
     val desktopWallpaper: Boolean = false,
@@ -107,6 +154,9 @@ data class AppState(
     /** Focus sessions, finished or cut short: when each began and how many minutes it lasted. */
     val focused: Map<Long, Int> = emptyMap(),
 ) {
+    /** Whether the climber pushes on: not in a break, nor while the timer is paused. */
+    val pushing: Boolean get() = focus?.let { it.running && !it.isBreak } == true
+
     fun tasksOn(day: LocalDate): List<Task> {
         val key = day.toString()
         return tasks.filter { it.date == key }.sortedWith(compareBy({ it.place }, { it.id }))
