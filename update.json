@@ -1,23 +1,23 @@
 {
-  "tag_name": "v1.18.1",
-  "body": "Uphill now asks if you finished your task when a focus session ends, and the timer rings like an alarm.",
+  "tag_name": "v1.18.2",
+  "body": "Adding a task is simpler now: tap one button, type, and pick how heavy it is.",
   "assets": [
     {
       "name": "Uphill-Android.apk",
-      "digest": "sha256:f1833ffd7db537caa6172bb513d645908e911852c5725813ad792e816f2ea074"
+      "digest": "sha256:254283c9b2a4f5150bb8814745506da6b01b1eb660aded62d499db5332df53d7"
     },
     {
       "name": "Uphill-Windows.exe",
-      "digest": "sha256:1cb5ee1f7f2937790c672b1ec556bc37b5bde238f4cc5f9846e2ebb4f3f29c24"
+      "digest": "sha256:2f9a81cfb8c7432c780554cb9d919062b1dcf219b9f28d7a80bbfe06c15b2240"
     },
     {
       "name": "Uphill-Mac-Apple-Silicon.dmg",
-      "digest": "sha256:2d6b65085754d0fdb57353f0fc4bfc197616b078fda22a64abbfb6fb02f2e49b"
+      "digest": "sha256:3dcfd02f59efea6e263d249aee732fa36aeac85136583d619bba77775416a476"
     },
     {
       "name": "Uphill-Mac-Intel.dmg",
-      "digest": "sha256:eb7eb73632852c4f01ad3ff456ce70e2c46efa3ead94fbac08200ac2f826d4ea"
+      "digest": "sha256:f5dc71d37b03b6d257b01e9fcdb4725620fad52267c207923a51c9be379bc9c6"
     }
   ],
-  "signature": "6ZrtSwIGNaw9MHYMhrD6+HY3ywy2ntGCI/moGuGwceGLMUVUpy75C0YOFXOxk0iAbJq53hKkgKubk33cJafrCw=="
+  "signature": "4RQ3+bb46e3XwLObi/BZ3MnFSb4QKiT77LIIHAoj+bmbQ4N8UzDmwmfITY5OEkC/z3RlWZDyxQDcUqMLs+mADg=="
 }
