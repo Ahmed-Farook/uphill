@@ -26,6 +26,9 @@ import org.json.JSONObject
 /** For tests only: a stand-in for Google at this address. */
 val GOOGLE_TEST: String? = System.getProperty("uphill.google.test")
 
+/** How the names of the files in the user's Drive start. */
+const val SYNC_FILES = "device-"
+
 // Google tells apps apart by these. In an app people install they can't be secret, and Google doesn't treat them so.
 private val CLIENT_ID = System.getProperty("uphill.google.id").orEmpty()
 private val CLIENT_SECRET = System.getProperty("uphill.google.secret").orEmpty()

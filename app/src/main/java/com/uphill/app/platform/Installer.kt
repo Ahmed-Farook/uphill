@@ -12,9 +12,9 @@ import com.uphill.app.data.Updates
 import java.io.File
 
 /** This system's file in every GitHub release. Installed apps look for this exact name, so it must not change. */
-const val INSTALLER = "Uphill-Android.apk"
+val INSTALLER = if (BuildConfig.BUILD_TYPE == "preview") "Uphill-Test.apk" else "Uphill-Android.apk"
 
-/** Test builds only (-PupdateFeed=…): reads update.json and the APK from there instead of GitHub. */
+/** Uphill Test, and builds made with -PupdateFeed=…: where to read update.json and the APK, instead of the releases. */
 val UPDATE_FEED: String? = BuildConfig.UPDATE_FEED.ifEmpty { null }
 
 const val CAN_INSTALL_UPDATES = true

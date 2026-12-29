@@ -53,6 +53,12 @@ The wallpaper never draws while hidden. Once the boulder settles it redraws only
 the sky keeps up with the clock and the day resets at midnight. The widget keeps up as well, without waking the phone.
 Only reminders wake it.
 
+## Uphill Test (Android)
+
+An app of its own, with a blue icon, that sits beside Uphill and gets what's new first. It has its own tasks, updates and files in Google Drive.
+Write what to try in `app/test-notes.txt`, then run `tools/test-release.sh`: phones with Uphill Test are offered the build in the app, and nobody
+else is. Its files are in the pre-release called `test`. To let it sync, Google needs an Android client for `com.uphill.app.test` with the same SHA-1 as Uphill's.
+
 ## Releasing
 
 Syncing needs a client id from Google, set up once with `tools/google-setup.sh`; builds without it leave it out of Settings.

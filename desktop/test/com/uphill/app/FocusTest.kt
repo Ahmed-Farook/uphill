@@ -288,9 +288,10 @@ class FocusTest {
         TaskStore.setFocusSound(false)
         TaskStore.setFocusAlarm(false)
         TaskStore.save()
-        assertFalse(TaskStore.decode(File(folder, "uphill.json"))!!.settings.focusAlarm)
+        // Uphill also saves by itself, and Windows can't read a file at that very moment.
+        val kept = (1..40).firstNotNullOf { TaskStore.decode(File(folder, "uphill.json")) ?: null.also { Thread.sleep(50) } }.settings
+        assertFalse(kept.focusAlarm)
         TaskStore.setFocusAlarm(true)
-        val kept = TaskStore.decode(File(folder, "uphill.json"))!!.settings
         assertEquals(Triple(false, Tone.BOWL, 10), Triple(kept.focusSound, kept.focusTone, kept.focusSeconds))
         File(folder, "old.json").writeText("""{"tasks":[],"settings":{"focusSound":false}}""")
         assertEquals("as chosen before 1.18", false, TaskStore.decode(File(folder, "old.json"))!!.settings.focusSound)

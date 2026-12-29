@@ -39,6 +39,9 @@ val GOOGLE_TEST: String? = BuildConfig.GOOGLE_TEST.ifEmpty { null }
 /** False in a build made without Google's client id, which can't sync. */
 val SYNC_AVAILABLE = BuildConfig.SYNC || GOOGLE_TEST != null
 
+/** How the names of the files in the user's Drive start. Uphill Test keeps to its own, away from the real tasks. */
+val SYNC_FILES = if (BuildConfig.BUILD_TYPE == "preview") "test-device-" else "device-"
+
 private lateinit var app: Context
 /** From signing in, until it is known which account that was and Play services can be asked for more. */
 private val first = ConcurrentHashMap<GoogleAccess, String>()

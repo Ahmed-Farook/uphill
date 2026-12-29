@@ -1,6 +1,7 @@
 package com.uphill.app.data
 
 import com.uphill.app.platform.GOOGLE_TEST
+import com.uphill.app.platform.SYNC_FILES
 import com.uphill.app.platform.googleToken
 import com.uphill.app.platform.forgetGoogle
 import java.io.File
@@ -188,8 +189,8 @@ object Sync : GoogleLink {
             return // whatever that changed here is sent next, like any other change
         }
 
-        val name = "device-$device.json"
-        val files = drive.list().filter { it.name.startsWith("device-") }
+        val name = "$SYNC_FILES$device.json"
+        val files = drive.list().filter { it.name.startsWith(SYNC_FILES) }
         val own = files.firstOrNull { it.name == name }
         val news = files.filter { it !== own && seen[it.id] != it.md5 }.map { it to SyncDoc.decode(drive.read(it.id)) }
         val docs = news.mapNotNull { it.second }

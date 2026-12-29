@@ -1,0 +1,7 @@
+When a focus session ends, Uphill now asks if you finished the task, and the timer rings like an alarm.
+- You got this build as an update. Tell me if the banner or the installing went wrong anywhere.
+- Put your phone on silent and start a 1-minute session (Focus, then Length, then Custom). It should still ring.
+- Answer Done or Not yet in the notification. The sound should stop, and only Done should tick the task.
+- Do it once more, and answer inside the app this time.
+- In the Focus tab, choose "Not on silent" and try again. It should stay quiet.
+- Take the break it offers.

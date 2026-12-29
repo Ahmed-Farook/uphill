@@ -80,7 +80,7 @@ object Updates {
                 continue
             }
             val notes = withContext(Dispatchers.IO) {
-                runCatching { Net.text(UPDATE_FEED ?: FILE) }.recoverCatching { Net.text(API) }.getOrNull()
+                runCatching { Net.text(UPDATE_FEED ?: FILE) }.recoverCatching { if (UPDATE_FEED == null) Net.text(API) else throw it }.getOrNull()
             }
             val now = System.currentTimeMillis()
             if (notes == null) {
