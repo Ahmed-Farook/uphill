@@ -1,23 +1,23 @@
 {
-  "tag_name": "v1.18.0",
-  "body": "Pause your focus timer, add five minutes or take a break, and see the time left without opening Uphill.",
+  "tag_name": "v1.18.1",
+  "body": "Uphill now asks if you finished your task when a focus session ends, and the timer rings like an alarm.",
   "assets": [
     {
       "name": "Uphill-Android.apk",
-      "digest": "sha256:f1b816e33d411a24c00407e018c2b9e7f05761dab08fbc7fa0ca4604f339bf0f"
+      "digest": "sha256:f1833ffd7db537caa6172bb513d645908e911852c5725813ad792e816f2ea074"
     },
     {
       "name": "Uphill-Windows.exe",
-      "digest": "sha256:af26a169aaba0b1ba38c4d9b2123cc3cb19e6d81ca4b1c6c63ded0a037a8ff80"
+      "digest": "sha256:1cb5ee1f7f2937790c672b1ec556bc37b5bde238f4cc5f9846e2ebb4f3f29c24"
     },
     {
       "name": "Uphill-Mac-Apple-Silicon.dmg",
-      "digest": "sha256:19dc0c6d383438f4a1a1876460dc5483d21c88336b01062969ea6fb61b532223"
+      "digest": "sha256:2d6b65085754d0fdb57353f0fc4bfc197616b078fda22a64abbfb6fb02f2e49b"
     },
     {
       "name": "Uphill-Mac-Intel.dmg",
-      "digest": "sha256:05f226ec42e0f2bcf6a785d18efcc9efb0df5b563231771d0d0d9ea5f986e077"
+      "digest": "sha256:eb7eb73632852c4f01ad3ff456ce70e2c46efa3ead94fbac08200ac2f826d4ea"
     }
   ],
-  "signature": "kcqbINLphvXsJC/kxBwVgFdepj0hUNpovcESSvqMVT9og1T73KGkPQvs2WnJEjhixfXzIQiIhx49UFMqxDLBCQ=="
+  "signature": "6ZrtSwIGNaw9MHYMhrD6+HY3ywy2ntGCI/moGuGwceGLMUVUpy75C0YOFXOxk0iAbJq53hKkgKubk33cJafrCw=="
 }
