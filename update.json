@@ -1,23 +1,23 @@
 {
-  "tag_name": "v1.18.2",
-  "body": "Adding a task is simpler now: tap one button, type, and pick how heavy it is.",
+  "tag_name": "v1.18.3",
+  "body": "On Android, the focus timer now rings on phones that stayed quiet on silent.",
   "assets": [
     {
       "name": "Uphill-Android.apk",
-      "digest": "sha256:254283c9b2a4f5150bb8814745506da6b01b1eb660aded62d499db5332df53d7"
+      "digest": "sha256:60a7c9632371064ec4d126bf96f906936839db85be2d776546948a81d4eca708"
     },
     {
       "name": "Uphill-Windows.exe",
-      "digest": "sha256:2f9a81cfb8c7432c780554cb9d919062b1dcf219b9f28d7a80bbfe06c15b2240"
+      "digest": "sha256:d18f60e6412f9089cd666738ed9ca80e9fd2065858a22b7bdf2e15ec1d208baf"
     },
     {
       "name": "Uphill-Mac-Apple-Silicon.dmg",
-      "digest": "sha256:3dcfd02f59efea6e263d249aee732fa36aeac85136583d619bba77775416a476"
+      "digest": "sha256:a6f42c6846b8c8dd5fff02efebe92434aaf47366e151e1c73e703ab2491ac3f5"
     },
     {
       "name": "Uphill-Mac-Intel.dmg",
-      "digest": "sha256:f5dc71d37b03b6d257b01e9fcdb4725620fad52267c207923a51c9be379bc9c6"
+      "digest": "sha256:dcb5ffb4cbd19c80af8b4ff82f5053f660fc23254c5417100c16876e315da035"
     }
   ],
-  "signature": "4RQ3+bb46e3XwLObi/BZ3MnFSb4QKiT77LIIHAoj+bmbQ4N8UzDmwmfITY5OEkC/z3RlWZDyxQDcUqMLs+mADg=="
+  "signature": "ua2VptPXKHjILAnahLhqMRNtlUjS/dz2+DhLqL9SQFf1JTmFZ7L2sIHcgIaA/iLa6IYHFyiE2E2r+nnRryY2Ag=="
 }
