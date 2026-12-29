@@ -91,6 +91,7 @@ class ReminderReceiver : BroadcastReceiver() {
             END_FOCUS -> TaskStore.stopFocus()
             START_BREAK -> TaskStore.startBreak()
             TASK_DONE, TASK_OPEN -> TaskStore.closeFocus(done = intent.action == TASK_DONE)
+            HUSH -> return FocusNotice.hush()
             HIDE_FOCUS -> return TimerService.leave(keep = false)
             else -> FocusNotice.forget(context) // a restart or an update has taken the timer off the screen
         }

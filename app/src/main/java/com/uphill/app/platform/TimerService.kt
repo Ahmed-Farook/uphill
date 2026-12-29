@@ -57,6 +57,12 @@ class TimerService : Service() {
         handler.removeCallbacks(next)
         synchronized(Notifier) {
             if (running !== this) return
+            // The end is left to the alarm: when that wakes Uphill, Android lets it ring. This is only in case it doesn't.
+            val over = TaskStore.state.value.focus?.takeIf { it.isOver(System.currentTimeMillis()) }
+            if (over != null && System.currentTimeMillis() - over.endsAt < 2_000) {
+                handler.postDelayed(next, 2_500)
+                return
+            }
             TaskStore.settle()
             val state = TaskStore.state.value
             val session = state.focus ?: return Notifier.refresh(this)

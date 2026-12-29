@@ -21,6 +21,7 @@ import com.uphill.app.BuildConfig
 import com.uphill.app.data.GoogleCalendar
 import com.uphill.app.data.Sync
 import com.uphill.app.data.TaskStore
+import com.uphill.app.platform.FocusNotice
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class)
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
                     onDispose { }
                 }
                 LifecycleResumeEffect(Unit) {
+                    FocusNotice.hush() // opened to see what is ringing
                     TaskStore.settle()
                     Sync.present(true)
                     GoogleCalendar.present(true)

@@ -1,17 +1,33 @@
 package com.uphill.app.platform
 
+import android.media.AudioManager
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.uphill.app.data.Tone
 
 const val HAS_SILENT_MODE = true
 
 /** Where the user chooses the sound. */
-fun soundNote(alarm: Boolean): String =
-    if (alarm) "It rings like an alarm, at your alarm volume." else "It follows your notification volume, so it stays quiet when your phone is on silent."
+@Composable
+fun soundNote(alarm: Boolean): String {
+    val audio = LocalContext.current.getSystemService(AudioManager::class.java)
+    fun isOff() = audio.getStreamVolume(AudioManager.STREAM_ALARM) == audio.getStreamMinVolume(AudioManager.STREAM_ALARM)
+    var off by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        off = Build.VERSION.SDK_INT >= 28 && isOff()
+        onPauseOrDispose { }
+    }
+    return if (alarm && off) "Your alarm volume is all the way down, so you may not hear it. Turn it up in your phone's sound settings."
+    else if (alarm) "It rings like an alarm, at your alarm volume." else "It follows your notification volume, so it stays quiet when your phone is on silent."
+}
 
 /** A physical nudge: a short buzz when a task is ticked or a focus session ends. */
 class Feedback(private val ring: (Tone, Int) -> Unit, private val buzz: () -> Unit) {

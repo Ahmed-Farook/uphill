@@ -1,7 +1,7 @@
-Adding a task is clearer now: one button that says so, and one box to type in.
-- Tap "Add a task" on Home. The keyboard should come up by itself, with no second tap.
-- Type a task, tap Light, Medium or Heavy below it, then tap Add. The box stays open for the next one.
-- Tap Close to leave the box. It shows when nothing is typed.
-- Try "Gym tomorrow 6pm". It should still say what it understood.
-- Look at it on Tomorrow and Later too, and with many tasks. Nothing should hide behind the keyboard.
-- The widget should work just as before.
+The focus timer should now ring even when your phone is on silent.
+- Turn your alarm volume up, and put the phone on silent.
+- In the Focus tab, choose "Ring even on silent", then start a 1-minute session (Length, then Custom).
+- Lock the phone and wait. It should ring.
+- Do it again with Uphill open, and once more with another app open.
+- Tap Done or Not yet, or swipe the notification away, while it rings. The sound should stop.
+- Try it on vibrate too.

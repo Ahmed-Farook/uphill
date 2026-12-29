@@ -8,8 +8,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
-import android.media.Ringtone
-import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -38,12 +36,16 @@ const val TASK_DONE = "com.uphill.app.TASK_DONE"
 const val TASK_OPEN = "com.uphill.app.TASK_OPEN"
 /** The user swiped the timer away. */
 const val HIDE_FOCUS = "com.uphill.app.HIDE_FOCUS"
+/** Or the one that rings. */
+const val HUSH = "com.uphill.app.HUSH"
 
 private const val MEMORY = "focus"
 private const val RUNNING = "focus-running"
 private const val OVER = "focus-over"
 /** The timer's number. [TimerService] needs one, and other than 0. */
 const val TIMER = 1
+/** That of the one that says that time is up, which [BellService] needs too. */
+const val RINGING = 2
 
 /**
  * The focus timer outside the app: a notification that counts down while a session or a break runs, and another
@@ -67,8 +69,7 @@ object FocusNotice {
         val told = memory.getLong("told", 0)
         if (told != 0L && state.ended?.startedAt != told) {
             memory.edit().remove("told").apply()
-            manager.cancel(OVER, 0)
-            hush()
+            clear(manager)
         }
         val allowed = manager.areNotificationsEnabled()
         // Not again for the same session: the user may have swiped it away.
@@ -77,16 +78,16 @@ object FocusNotice {
             .putLong("pausedAt", now?.pausedAt ?: 0).putLong("paused", now?.paused ?: 0)
             .putBoolean("shown", now != null && allowed).apply()
         if (now != null) {
-            manager.cancel(OVER, 0)
-            hush()
+            clear(manager)
             if (allowed) show(context, manager, state, now)
             return
         }
+        if (before != null && before.justEnded(state, System.currentTimeMillis())) {
+            memory.edit().putLong("told", before.startedAt).apply()
+            over(context, manager, state, before, allowed)
+        }
         TimerService.leave(keep = false)
         manager.cancel(TIMER)
-        if (before == null || !before.justEnded(state, System.currentTimeMillis())) return
-        memory.edit().putLong("told", before.startedAt).apply()
-        if (allowed) over(context, manager, state, before) else if (state.settings.focusSound) ring(context, state.settings.focusTone, state.settings.focusSeconds)
     }
 
     /** The answer came from the notification, so that is where it is taken up, with a break on offer. */
@@ -190,25 +191,42 @@ object FocusNotice {
             .apply { if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE) }
     }
 
-    private fun over(context: Context, manager: NotificationManager, state: AppState, session: FocusSession) {
+    private fun clear(manager: NotificationManager) {
+        hush()
+        manager.cancel(OVER, 0)
+        manager.cancel(RINGING)
+    }
+
+    private fun over(context: Context, manager: NotificationManager, state: AppState, session: FocusSession, allowed: Boolean) {
         // A channel's sound can't be changed later, so there is one for each, and only the one in use is kept.
         val (tone, seconds) = state.settings.run { focusTone to focusSeconds }
         val loud = state.settings.focusSound
         val alarm = loud && state.settings.focusAlarm
+        if (!allowed && !alarm) {
+            if (loud) ring(context, tone, seconds)
+            return
+        }
+        // An alarm is rung by Uphill, so its notification makes no sound.
         val channel = NotificationChannel(
-            if (loud) "$OVER-${tone.file}-$seconds${if (alarm) "-alarm" else ""}" else "$OVER-silent",
-            if (loud) "Time is up: ${tone.label}, $seconds seconds" else "Time is up: silent", NotificationManager.IMPORTANCE_HIGH,
+            if (alarm) "$OVER-alarm" else if (loud) "$OVER-${tone.file}-$seconds" else "$OVER-silent",
+            if (alarm) "Time is up: rings like an alarm" else if (loud) "Time is up: ${tone.label}, $seconds seconds" else "Time is up: silent", NotificationManager.IMPORTANCE_HIGH,
         )
         manager.notificationChannels.filter { it.id.startsWith(OVER) && it.id != channel.id }.forEach { manager.deleteNotificationChannel(it.id) }
-        channel.setSound(if (loud) sound(context, tone, seconds) else null, if (loud) attributes(alarm) else null)
+        if (loud && !alarm) channel.setSound(sound(context, tone, seconds), attributes(alarm = false)) else channel.setSound(null, null)
         channel.enableVibration(loud)
         manager.createNotificationChannel(channel)
         val notice = notice(context, channel.id).setContentTitle(endTitle(session)).setContentText(endText(state, session)).setAutoCancel(true)
-        if (alarm) notice.setCategory(Notification.CATEGORY_ALARM) // Do Not Disturb lets alarms through, if the user does
+            .setDeleteIntent(tell(context, HUSH))
+        if (alarm) {
+            notice.setCategory(Notification.CATEGORY_ALARM) // Do Not Disturb lets alarms through, if the user does
+            if (Build.VERSION.SDK_INT >= 31) notice.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
         if (!session.isBreak) {
             for ((label, action) in listOf("Done" to TASK_DONE, "Not yet" to TASK_OPEN)) notice.addAction(Notification.Action.Builder(null, label, tell(context, action)).build())
         }
-        manager.notify(OVER, 0, notice.build())
+        if (alarm && BellService.start(context, notice.build(), sound(context, tone, seconds), attributes(alarm = true))) return
+        manager.notify(RINGING, notice.build())
+        if (alarm) ring(context, tone, seconds)
     }
 
     private fun tell(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
@@ -221,18 +239,16 @@ object FocusNotice {
             PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE),
         )
 
-    private var ringing: Ringtone? = null
-
-    /** Without a notification: to hear it when choosing it, or because the user allows none. */
+    /** By Uphill alone: to hear it when choosing it, or because there is no other way. */
     fun ring(context: Context, tone: Tone, seconds: Int) {
         hush()
         val app = context.applicationContext
-        ringing = runCatching { RingtoneManager.getRingtone(app, sound(app, tone, seconds))?.apply { audioAttributes = attributes(TaskStore.state.value.settings.focusAlarm); play() } }.getOrNull()
+        Bell.play(app, sound(app, tone, seconds), attributes(TaskStore.state.value.settings.focusAlarm))
     }
 
     fun hush() {
-        runCatching { ringing?.stop() }
-        ringing = null
+        Bell.stop()
+        BellService.stop()
     }
 
     /** By its name: numbers change from version to version, and Android keeps this for the channel. */
