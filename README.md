@@ -30,7 +30,7 @@ After that, Uphill tells you about new versions and installs them for you.
 - **Live wallpaper** on Android, Mac and Windows, with seven scenes to choose from.
 - **Widgets** on Android and Mac to tick off and add tasks.
 - **Quick add**: type "Gym tomorrow 6pm" or "Water plants every Monday".
-- **Focus timer** with breaks and a choice of sounds. The time left shows in your notifications, menu bar or taskbar.
+- **Focus timer** with breaks and a choice of sounds. On Android it can ring even on silent. The time left shows in your notifications, menu bar or taskbar.
 - **Planning**: reminders, repeating tasks, notes and small steps.
 - **Climbs**: your streaks, finished days and a look back at each week.
 - **Google**, if you want it: sync your tasks between devices and see today's events above them.
