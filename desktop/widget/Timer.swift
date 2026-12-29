@@ -8,7 +8,9 @@ private final class MenuTimer: NSObject {
     var clock: Timer?
     var ends = Date()
     var left: Double? // while it is paused
-    var press: (@convention(c) (Int32) -> Void)?
+    var press: (@convention(c) (Int32) -> Void)? { didSet { early.forEach { press?($0) }; early = [] } }
+    /// Chosen before the app was ready, as when a button of a notification started it.
+    var early: [Int32] = []
 
     func show(name: String, isBreak: Bool, more: Int, ends: Date, left: Double?) {
         self.ends = ends
@@ -59,7 +61,12 @@ private final class MenuTimer: NSObject {
 
 private let menuTimer = MenuTimer()
 
-/// `press` is told which entry was chosen: 1 pause or resume, 2 more time, 3 end, 4 open Uphill.
+/// For a notification's buttons.
+func tellApp(_ choice: Int32) {
+    DispatchQueue.main.async { if let press = menuTimer.press { press(choice) } else { menuTimer.early.append(choice) } }
+}
+
+/// `press` is told which entry was chosen: 1 pause or resume, 2 more time, 3 end, 4 open Uphill, 5 the task is done, 6 it isn't yet.
 @_cdecl("uphill_timer_start")
 public func timerStart(_ press: @escaping @convention(c) (Int32) -> Void) { DispatchQueue.main.async { menuTimer.press = press } }
 

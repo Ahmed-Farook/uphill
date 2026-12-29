@@ -72,4 +72,30 @@ Stop-Process -Name Uphill -Force; Start-Sleep 3
 Clear-Desktop
 $d = Compare-Picture $before (Get-Picture "win-7-after")
 Check "the old wallpaper is back afterwards" ($d -lt 0.15) "$([Math]::Round($d, 2)) changed"
+# Closing the window during a session must not end it. A break, so that Uphill then has nothing left to ask.
+function Start-Session($task, $seconds) {
+  $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  $s = Get-Content $json -Raw | ConvertFrom-Json
+  $s.settings | Add-Member -Force desktopWallpaper $false; $s.settings | Add-Member -Force quickKeys 0
+  $s.PSObject.Properties.Remove("ended")
+  $s | Add-Member -Force focus @{ taskId = $task; startedAt = $now - 60000; endsAt = $now + 1000 * $seconds }
+  [IO.File]::WriteAllText($json, ($s | ConvertTo-Json -Depth 20))
+  Start-Process $app; Start-Sleep 12
+  Get-Process Uphill | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+  Start-Sleep 5
+}
+function Test-Running { [bool](Get-Process Uphill -ErrorAction SilentlyContinue) }
+Start-Session 0 30
+$shown = @(Get-Process Uphill -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle }).Count
+Check "closing the window keeps a session going" ((Test-Running) -and $shown -eq 0) "$shown windows"
+Get-Picture "win-8-session" | Out-Null
+for ($i = 0; $i -lt 90 -and (Test-Running); $i++) { Start-Sleep 1 }
+Check "and Uphill quits by itself after it" (-not (Test-Running)) "after $i seconds"
+Start-Session 1790000000000002 25
+Start-Sleep 15
+Get-Picture "win-9-question" | Out-Null
+$s = Get-Content $json -Raw | ConvertFrom-Json
+$slides = $s.tasks | Where-Object { $_.title -eq "Finish the slides" }
+Check "it asks if the task is finished, with the window closed" ((Test-Running) -and $s.ended -and -not $slides.done) ""
+Stop-Process -Name Uphill -Force -ErrorAction SilentlyContinue
 if ($problems) { throw "Failed: $($problems -join '; ')" }

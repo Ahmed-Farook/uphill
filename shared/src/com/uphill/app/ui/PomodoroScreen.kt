@@ -41,24 +41,25 @@ import androidx.compose.ui.unit.sp
 import com.uphill.app.data.AppState
 import com.uphill.app.data.MAX_FOCUS_MINUTES
 import com.uphill.app.data.MORE_MINUTES
+import com.uphill.app.data.Settings
 import com.uphill.app.data.TaskStore
+import com.uphill.app.data.Tone
+import com.uphill.app.data.answerText
 import com.uphill.app.data.clockText
+import com.uphill.app.data.endText
 import com.uphill.app.data.focusName
+import com.uphill.app.platform.HAS_SILENT_MODE
+import com.uphill.app.platform.rememberFeedback
 import com.uphill.app.platform.rememberNotifications
+import com.uphill.app.platform.soundNote
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 
 private val FOCUS_LENGTHS = listOf(15, 25, 45, 60)
 
-/** The usual lengths, or any other up to three hours. */
-@Composable
-fun FocusLength(minutes: Int, modifier: Modifier = Modifier) = NumberChoice(
-    FOCUS_LENGTHS, minutes, { "$it min" }, unit = "minutes", range = 1..MAX_FOCUS_MINUTES, onSet = { TaskStore.setFocusMinutes(it) }, modifier = modifier,
-)
-
 /**
- * Focus on one task against the clock, or take a break. [finished] is the title of a task whose session has just
- * run out, or the break if [rested], until [onRead]; the app shell watches the clock, so a session ends on time whichever tab is open.
+ * Focus on one task against the clock, or take a break. The app shell watches the clock, so a session ends on time
+ * whichever tab is open; [end] is what it has to say then, see [FocusEnd].
  */
 @Composable
 fun PomodoroScreen(
@@ -67,9 +68,7 @@ fun PomodoroScreen(
     navigator: Navigator,
     contentPadding: PaddingValues,
     showScene: Boolean,
-    finished: String?,
-    rested: Boolean,
-    onRead: () -> Unit,
+    end: @Composable () -> Unit,
 ) {
     val focus = state.focus
     val tasks = state.tasksOn(today)
@@ -122,15 +121,7 @@ fun PomodoroScreen(
             if (!notifications.allowed) Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { NotificationsOff(notifications.ask) }
         } else {
             ScreenHeader("Focus", "Pick a task. The climber pushes while you work.")
-            if (finished != null) Column(
-                Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.surface).padding(16.dp),
-            ) {
-                Text(if (rested) "Break's over. Ready for the next push?" else "Done: $finished. The boulder moved up.", style = Type.body, color = P.text)
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!rested) PillButton("${state.settings.breakMinutes}-minute break", primary = true) { onRead(); TaskStore.startBreak() }
-                    PillButton(if (rested) "OK" else "No break", primary = false, onClick = onRead)
-                }
-            }
+            end()
             if (open.isEmpty()) {
                 if (showScene) SceneCard(state, Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.6f))
                 Text(
@@ -156,18 +147,76 @@ fun PomodoroScreen(
                     Divider(start = M.textStart)
                 }
                 SectionTitle("Length", modifier = Modifier.padding(top = 24.dp, bottom = 12.dp))
-                FocusLength(state.settings.focusMinutes, Modifier.padding(horizontal = 16.dp))
+                NumberChoice(
+                    FOCUS_LENGTHS, state.settings.focusMinutes, { "$it min" }, unit = "minutes", range = 1..MAX_FOCUS_MINUTES,
+                    onSet = { TaskStore.setFocusMinutes(it) }, modifier = Modifier.padding(horizontal = 16.dp),
+                )
                 VSpace(28.dp)
                 PrimaryButton("Start ${state.settings.focusMinutes}-minute focus", Modifier.padding(horizontal = 16.dp)) {
                     pick?.let {
-                        onRead()
                         TaskStore.startFocus(it.id, state.settings.focusMinutes)
                         notifications.askOnce() // they tell when the time is up
                     }
                 }
             }
+            VSpace(28.dp)
+            FocusChoices(state.settings)
         }
         VSpace(20.dp)
+    }
+}
+
+/** What changes rarely, so below the button: the sound at the end, and the break after it. */
+@Composable
+private fun FocusChoices(settings: Settings) {
+    val feedback = rememberFeedback()
+    Group("When time is up", if (settings.focusSound) soundNote(settings.focusAlarm) else null) {
+        Segmented(Tone.entries + null, settings.focusTone.takeIf { settings.focusSound }, { it?.label ?: "Silent" }, {
+            if (it == null) { TaskStore.setFocusSound(false); feedback.hush() } else { TaskStore.setFocusTone(it); feedback.bell(it, Tone.SECONDS.first()) }
+        })
+        if (settings.focusSound) {
+            VSpace(8.dp)
+            Segmented(Tone.SECONDS, settings.focusSeconds, { "$it seconds" }, { TaskStore.setFocusSeconds(it); feedback.bell(settings.focusTone, it) })
+            if (HAS_SILENT_MODE) {
+                VSpace(8.dp)
+                Segmented(listOf(true, false), settings.focusAlarm, { if (it) "Ring even on silent" else "Not on silent" }, {
+                    TaskStore.setFocusAlarm(it)
+                    feedback.bell(settings.focusTone, Tone.SECONDS.first())
+                })
+            }
+        }
+    }
+    Group("Break length", "Offered when a focus session is over.") {
+        NumberChoice(listOf(5, 10, 15, 20), settings.breakMinutes, { "$it min" }, unit = "minutes", range = 1..60, onSet = { TaskStore.setBreakMinutes(it) })
+    }
+}
+
+/** After a session: asks if the task is finished, then offers a break. [answered] is what the user hears back in between. */
+@Composable
+fun FocusEnd(state: AppState, answered: String?, modifier: Modifier = Modifier, onAnswered: (String?) -> Unit) {
+    val ended = state.ended
+    val task = state.asking
+    if (ended == null && answered == null) return
+    Column(
+        modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.surface).padding(16.dp),
+    ) {
+        Text(
+            when { task != null -> endText(state, ended!!); ended != null -> "Break's over. Ready for the next push?"; else -> answered.orEmpty() },
+            style = Type.body, color = P.text,
+        )
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (task != null) {
+                for (done in listOf(true, false)) PillButton(if (done) "Done" else "Not yet", primary = done) {
+                    TaskStore.closeFocus(done)
+                    onAnswered(answerText(task.title, done))
+                }
+            } else if (ended != null) {
+                PillButton("OK", primary = false) { TaskStore.closeFocus(false) }
+            } else {
+                PillButton("${state.settings.breakMinutes}-minute break", primary = true) { onAnswered(null); TaskStore.startBreak() }
+                PillButton("No break", primary = false) { onAnswered(null) }
+            }
+        }
     }
 }
 

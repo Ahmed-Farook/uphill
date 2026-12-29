@@ -148,7 +148,7 @@ internal fun AppState.join(others: List<SyncDoc>, now: Long): AppState {
         ids[t.id] = new.id
         new
     }
-    return copy(tasks = joined, repeats = repeats - doubles.toSet(), focus = focus?.let { it.copy(taskId = ids[it.taskId] ?: it.taskId) })
+    return copy(tasks = joined, repeats = repeats - doubles.toSet(), focus = focus?.let { it.copy(taskId = ids[it.taskId] ?: it.taskId) }, ended = ended?.let { it.copy(taskId = ids[it.taskId] ?: it.taskId) })
 }
 
 /** Task numbers are the moment of creation in microseconds, more or less; far smaller ones are from before 1.9. */

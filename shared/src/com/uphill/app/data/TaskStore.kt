@@ -243,6 +243,12 @@ object TaskStore {
 
     fun stopFocus() = update { it.copy(focus = null) }
 
+    /** The user's answer when a session has run out: only a finished task is ticked. After a break there is nothing to tick. */
+    fun closeFocus(done: Boolean) = update { s ->
+        val task = s.asking?.takeIf { done }?.id
+        s.copy(tasks = s.tasks.map { if (it.id == task) it.copy(done = true) else it }, ended = null)
+    }
+
     fun setLight(light: LightMode) = update { it.copy(settings = it.settings.copy(light = light)) }
 
     fun setScene(scene: Scene) = update { it.copy(settings = it.settings.copy(scene = scene)) }
@@ -254,6 +260,8 @@ object TaskStore {
     fun setFocusTone(tone: Tone) = update { it.copy(settings = it.settings.copy(focusSound = true, focusTone = tone)) }
 
     fun setFocusSeconds(seconds: Int) = update { it.copy(settings = it.settings.copy(focusSeconds = seconds)) }
+
+    fun setFocusAlarm(on: Boolean) = update { it.copy(settings = it.settings.copy(focusAlarm = on)) }
 
     fun setFocusSound(on: Boolean) = update { it.copy(settings = it.settings.copy(focusSound = on)) }
 
@@ -281,7 +289,7 @@ object TaskStore {
     fun setDesktopWallpaper(on: Boolean) = update { it.copy(settings = it.settings.copy(desktopWallpaper = on)) }
 
     /**
-     * Completes a focus session whose timer has run out. Called whenever anything looks at the
+     * Ends a focus session whose timer has run out; [closeFocus] follows when the user has said if the task is finished. Called whenever anything looks at the
      * state (app opens, wallpaper becomes visible, its minute tick), so no alarm is needed. The same
      * goes for the repeating tasks of a new day.
      */
@@ -291,14 +299,9 @@ object TaskStore {
             settled = today
             commit { it }
         }
-        val focus = _state.value.focus ?: return
-        if (!focus.isOver(System.currentTimeMillis())) return
-        update { s ->
-            s.copy(
-                tasks = s.tasks.map { if (it.id == focus.taskId) it.copy(done = true) else it },
-                focus = null,
-            )
-        }
+        val now = System.currentTimeMillis()
+        if (_state.value.ended?.isStale(now) == true) commit { it } // which drops it
+        if (_state.value.focus?.isOver(now) == true) update { s -> if (s.focus?.isOver(now) == true) s.copy(focus = null, ended = s.focus) else s }
     }
 
     /** Takes in what another device knows. */
@@ -365,7 +368,9 @@ object TaskStore {
     private fun prune(s: AppState): AppState {
         val cutoff = today().minusDays(KEEP_DAYS).toString()
         val forget = System.currentTimeMillis() - KEEP_GONE
-        return s.copy(tasks = s.tasks.filter { it.date >= cutoff }, gone = s.gone.filterValues { it > forget }, repeats = s.repeats.filter { it.days != 0 || it.changedAt > forget }, focused = s.focused.filterKeys { it > forget - KEEP_FOCUSED })
+        // Nothing is left to ask once the task is ticked or gone, or the next session has begun.
+        val ended = s.ended?.takeIf { (it.isBreak || s.asking != null) && s.focus == null && !it.isStale(System.currentTimeMillis()) }
+        return s.copy(ended = ended, tasks = s.tasks.filter { it.date >= cutoff }, gone = s.gone.filterValues { it > forget }, repeats = s.repeats.filter { it.days != 0 || it.changedAt > forget }, focused = s.focused.filterKeys { it > forget - KEEP_FOCUSED })
     }
 
     /** Reads the saved tasks, or, if that file is damaged, the copy made the last time one was read. */
@@ -386,7 +391,7 @@ object TaskStore {
         val summits = json.optJSONArray("summits")?.let { arr ->
             (0 until arr.length()).map { arr.getString(it) }.toSet()
         } ?: emptySet()
-        val focus = json.optJSONObject("focus")?.let {
+        fun session(name: String) = json.optJSONObject(name)?.let {
             FocusSession(it.getLong("taskId"), it.getLong("startedAt"), it.getLong("endsAt"), it.optLong("pausedAt"), it.optLong("paused"))
         }
         val settings = json.optJSONObject("settings")?.let {
@@ -398,6 +403,7 @@ object TaskStore {
                 focusMinutes = it.optInt("focusMinutes", 25),
                 breakMinutes = it.optInt("breakMinutes", plain.breakMinutes).coerceIn(1, 60),
                 focusSound = it.optBoolean("focusSound", true),
+                focusAlarm = it.optBoolean("focusAlarm", true),
                 focusTone = Tone.entries.firstOrNull { tone -> tone.name == it.optString("focusTone") } ?: plain.focusTone,
                 focusSeconds = it.optInt("focusSeconds").takeIf { n -> n in Tone.SECONDS } ?: plain.focusSeconds,
                 dailyCap = it.optInt("dailyCap", MAX_TASKS_PER_DAY),
@@ -413,7 +419,7 @@ object TaskStore {
             )
         } ?: Settings()
         val gone = json.optJSONObject("gone")?.let { g -> g.keys().asSequence().associate { it.toLong() to g.getLong(it) } } ?: emptyMap()
-        AppState(tasks, settings, summits, focus, gone, json.optLong("settingsAt"), readRepeats(json), readFocused(json))
+        AppState(tasks, settings, summits, session("focus"), session("ended"), gone, json.optLong("settingsAt"), readRepeats(json), readFocused(json))
     }.getOrNull()
 
     /** Before 1.8 there was only a background colour. One the user had picked stays; the others now follow the scene. */
@@ -454,6 +460,7 @@ object TaskStore {
             put("focusMinutes", s.settings.focusMinutes)
             put("breakMinutes", s.settings.breakMinutes)
             put("focusSound", s.settings.focusSound)
+            put("focusAlarm", s.settings.focusAlarm)
             put("focusTone", s.settings.focusTone.name)
             put("focusSeconds", s.settings.focusSeconds)
             put("dailyCap", s.settings.dailyCap)
@@ -471,8 +478,8 @@ object TaskStore {
             put("quickKeys", s.settings.quickKeys)
             put("seenWeek", s.settings.seenWeek)
         })
-        s.focus?.let { f ->
-            put("focus", JSONObject().apply {
+        for ((name, f) in listOf("focus" to s.focus, "ended" to s.ended)) if (f != null) {
+            put(name, JSONObject().apply {
                 put("taskId", f.taskId); put("startedAt", f.startedAt); put("endsAt", f.endsAt)
                 if (f.pausedAt > 0) put("pausedAt", f.pausedAt)
                 if (f.paused > 0) put("paused", f.paused)

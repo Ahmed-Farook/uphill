@@ -1,7 +1,7 @@
 // Keeps the tasks here the same as in the user's other Uphill apps, through a hidden folder in their own
 // Google Drive. The same as Sync.kt and SyncDoc.kt in shared/src/com/uphill/app/data: every device keeps one
 // file there and reads the others', so no two ever write the same one.
-import { clean } from './store.js';
+import { BREAK, clean } from './store.js';
 
 const LIGHTS = ['LAMP', 'CLOCK'], SCENES = ['MOUNTAIN', 'SNOW', 'DESERT', 'FOREST', 'OCEAN', 'CITY', 'AUTUMN'], FIRST_SHARED_ID = 1e12;
 
@@ -67,7 +67,7 @@ export function merge(s, other) {
     settings: look(other, docOf(s)) > 0 ? { ...s.settings, light: other.light, dailyCap: other.dailyCap, scene: other.scene ?? s.settings.scene } : s.settings,
     settingsAt: Math.max(s.settingsAt, other.settingsAt), repeats: byId(repeats.values()), focused: most(s.focused, other.focused),
     // A task finished or deleted elsewhere needs no more focus here.
-    focus: s.focus && tasks.some(t => t.id === s.focus.taskId && (!t.done || mine.get(t.id)?.done)) ? s.focus : null,
+    focus: s.focus && (s.focus.taskId === BREAK || tasks.some(t => t.id === s.focus.taskId && (!t.done || mine.get(t.id)?.done))) ? s.focus : null,
   };
 }
 
@@ -89,7 +89,8 @@ export function join(s, others, now) {
     ids.set(t.id, fresh.id);
     return [fresh];
   });
-  return { ...s, tasks, repeats: s.repeats.filter(r => !doubles.includes(r)), focus: s.focus && { ...s.focus, taskId: ids.get(s.focus.taskId) ?? s.focus.taskId } };
+  const moved = f => f && { ...f, taskId: ids.get(f.taskId) ?? f.taskId };
+  return { ...s, tasks, repeats: s.repeats.filter(r => !doubles.includes(r)), focus: moved(s.focus), ended: moved(s.ended) };
 }
 
 // ---------------------------------------------------------------- Google

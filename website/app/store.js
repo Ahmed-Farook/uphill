@@ -80,11 +80,12 @@ export function weekText(start) {
 /** Everything the scene needs. */
 export function sceneOf(s, now = new Date()) {
   const today = dayKey(now), tasks = tasksOn(s, today), total = tasks.reduce((n, t) => n + t.weight, 0), units = tasks.reduce((n, t) => n + t.weight * share(t), 0);
-  const focus = s.focus && tasks.find(t => t.id === s.focus.taskId && !t.done);
-  const creep = focus ? focus.weight * (.9 - share(focus)) * Math.min(1, Math.max(0, worked(s.focus, now) / span(s.focus))) : 0;
+  // After a session the boulder is held where it got to, until the user has said if the task is finished.
+  const f = s.focus ?? s.ended, focus = f && tasks.find(t => t.id === f.taskId && !t.done);
+  const creep = focus ? focus.weight * (.9 - share(focus)) * Math.min(1, Math.max(0, worked(f, now) / span(f))) : 0;
   const hour = now.getHours() + now.getMinutes() / 60, monthAgo = plus(today, -30);
   return {
-    progress: total ? Math.min(1, (units + creep) / total) : 0, total: tasks.length, done: tasks.filter(t => t.done).length, focusing: !!focus && !s.focus.pausedAt,
+    progress: total ? Math.min(1, (units + creep) / total) : 0, total: tasks.length, done: tasks.filter(t => t.done).length, focusing: !!focus && !!s.focus && !s.focus.pausedAt,
     hour: s.settings.light === 'CLOCK' ? hour : null, scene: s.settings.scene, cairns: s.summits.filter(d => d >= monthAgo && d <= today).length,
     mist: tasks.length && !units ? Math.max(0, Math.min(1, (hour - 14) / 3, 22 - hour)) : 0,
   };
@@ -106,7 +107,7 @@ export function clean(json) {
     return { ...note && { note }, ...steps.length && { steps }, ...at(t.notedAt) && { notedAt: at(t.notedAt) } };
   };
   const map = (v, max) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([k, n]) => +k > 0 && Number.isSafeInteger(+k) && whole(n, 0, max, null) != null));
-  const g = json.settings && typeof json.settings === 'object' ? json.settings : {}, f = json.focus;
+  const g = json.settings && typeof json.settings === 'object' ? json.settings : {};
   const tasks = list(json.tasks, t => {
     if (!Number.isSafeInteger(t.id) || t.id <= 0 || seen.has(t.id) || !title(t.title) || !isDay(t.date)) return null;
     seen.add(t.id);
@@ -115,6 +116,7 @@ export function clean(json) {
     if (at(t.rank)) task.rank = at(t.rank);
     return Object.assign(task, noted(t));
   });
+  const session = f => f && (f.taskId === BREAK || tasks.some(t => t.id === f.taskId)) && at(f.startedAt) && f.endsAt > f.startedAt ? { taskId: f.taskId, startedAt: f.startedAt, endsAt: f.endsAt, ...at(f.pausedAt) && { pausedAt: f.pausedAt }, ...at(f.paused) && { paused: f.paused } } : null;
   return {
     tasks, summits: [...new Set((Array.isArray(json.summits) ? json.summits : []).filter(isDay))].sort(), gone: map(json.gone, Number.MAX_SAFE_INTEGER),
     settingsAt: at(json.settingsAt), focused: map(json.focused, 1440),
@@ -124,7 +126,8 @@ export function clean(json) {
       theme: one(g.theme, ['SYSTEM', 'LIGHT', 'DARK']), light: one(g.light, ['LAMP', 'CLOCK']), scene: one(g.scene, ['MOUNTAIN', 'SNOW', 'DESERT', 'FOREST', 'OCEAN', 'CITY', 'AUTUMN']),
       focusMinutes: whole(g.focusMinutes, 1, 180, 25), breakMinutes: whole(g.breakMinutes, 1, 60, 5), focusSound: g.focusSound !== false, focusTone: one(g.focusTone, Object.keys(TONES)), focusSeconds: [3, 10, 30].includes(g.focusSeconds) ? g.focusSeconds : 3, dailyCap: whole(g.dailyCap, 1, 99, 5),
     },
-    focus: f && (f.taskId === BREAK || tasks.some(t => t.id === f.taskId)) && at(f.startedAt) && f.endsAt > f.startedAt ? { taskId: f.taskId, startedAt: f.startedAt, endsAt: f.endsAt, ...at(f.pausedAt) && { pausedAt: f.pausedAt }, ...at(f.paused) && { paused: f.paused } } : null,
+    // The session under way, and the one that ran out last until the user has said if its task is finished.
+    focus: session(json.focus), ended: session(json.ended),
   };
 }
 
@@ -149,9 +152,14 @@ function withRepeats(s, today) {
   return { ...s, tasks };
 }
 
+/** The task the user is asked about: its session has run out, but only they know if it is finished. */
+export const asking = s => (s.ended && s.tasks.find(t => t.id === s.ended.taskId && !t.done)) || null;
+
 function prune(s, today, now) {
+  // Nothing is left to ask once the task is ticked or gone, the next session has begun, or it was long ago.
+  const e = s.ended, stay = e && !s.focus && (e.taskId === BREAK ? now - e.endsAt <= 36e5 : asking(s) && now - e.endsAt <= 12 * 36e5);
   const cutoff = plus(today, -KEEP_DAYS), forget = now - KEEP_GONE, keep = (o, fn) => Object.fromEntries(Object.entries(o).filter(fn));
-  return { ...s, tasks: s.tasks.filter(t => t.date >= cutoff), gone: keep(s.gone, ([, t]) => t > forget), repeats: s.repeats.filter(r => r.days || r.changedAt > forget), focused: keep(s.focused, ([k]) => +k > forget - KEEP_FOCUSED) };
+  return { ...s, ended: stay ? e : null, tasks: s.tasks.filter(t => t.date >= cutoff), gone: keep(s.gone, ([, t]) => t > forget), repeats: s.repeats.filter(r => r.days || r.changedAt > forget), focused: keep(s.focused, ([k]) => +k > forget - KEEP_FOCUSED) };
 }
 
 function withSummits(s, today) {
@@ -224,7 +232,7 @@ export function openStore(storage, clock = Date.now) {
     settle() {
       commit(s => s);
       const f = state.focus;
-      if (f && !f.pausedAt && clock() >= f.endsAt) update(s => ({ ...s, tasks: s.tasks.map(t => t.id === f.taskId ? { ...t, done: true } : t), focus: null }));
+      if (f && !f.pausedAt && clock() >= f.endsAt) update(s => ({ ...s, focus: null, ended: s.focus }));
     },
     /** With `days` it comes back on those from the day after `day`. */
     add(title, weight, day = today(), time = -1, days = 0) {
@@ -286,6 +294,8 @@ export function openStore(storage, clock = Date.now) {
     }),
     extend: () => update(s => s.focus ? { ...s, focus: { ...s.focus, endsAt: s.focus.endsAt + Math.max(0, Math.min(MORE * 6e4, 180 * 6e4 - left(s.focus, clock()))) } } : s),
     stopFocus: () => update(s => ({ ...s, focus: null })),
+    /** The user's answer when a session has run out: only a finished task is ticked. */
+    closeFocus: done => update(s => { const task = done && asking(s); return { ...s, ended: null, tasks: s.tasks.map(t => t === task ? { ...t, done: true } : t) }; }),
     set: change => update(s => ({ ...s, settings: { ...s.settings, ...change } })),
     /** For what comes from the user's other devices, which already says when it changed. */
     change: commit,
@@ -294,7 +304,7 @@ export function openStore(storage, clock = Date.now) {
     restore(text) {
       let next = null;
       try { next = clean(JSON.parse(text)); } catch { /* not JSON */ }
-      if (next) commit(() => ({ ...next, focus: null }));
+      if (next) commit(() => ({ ...next, focus: null, ended: null }));
       return !!next;
     },
   };

@@ -13,9 +13,9 @@ android {
         applicationId = "com.uphill.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
+        versionCode = 28
         // -PappVersion=1.0.0 builds an "old" app, to see the update banner.
-        versionName = providers.gradleProperty("appVersion").getOrElse("1.18.0")
+        versionName = providers.gradleProperty("appVersion").getOrElse("1.18.1")
         // -PupdateFeed=http://10.0.2.2:8000/update.json installs updates from there, to test that. Never set for a release.
         val feed = providers.gradleProperty("updateFeed").getOrElse("")
         buildConfigField("String", "UPDATE_FEED", "\"$feed\"")

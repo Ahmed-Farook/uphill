@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.uphill.app.data.AppState
 import com.uphill.app.data.TaskStore
-import com.uphill.app.data.focusName
 import com.uphill.app.platform.rememberFeedback
 import java.time.LocalDate
 import java.time.LocalTime
@@ -125,8 +124,9 @@ fun App(
 ) {
     var today by remember { mutableStateOf(TaskStore.today()) }
     var evening by remember { mutableStateOf(isEvening()) }
-    var finished by remember { mutableStateOf<String?>(null) }
-    var rested by remember { mutableStateOf(false) }
+    /** What the user hears after answering whether a task is finished, with a break on offer. */
+    var answered by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.focus, state.ended) { if (state.focus != null || state.ended != null) answered = null }
     val feedback = rememberFeedback()
 
     // Watches the clock: ends a focus session on time and starts a fresh list after midnight.
@@ -139,8 +139,6 @@ fun App(
             val focus = state.focus
             val left = if (focus == null || !focus.running) Long.MAX_VALUE else focus.left(System.currentTimeMillis())
             if (focus != null && left <= 0) {
-                finished = focusName(state, focus)
-                rested = focus.isBreak
                 feedback.sessionEnded() // a buzz in the hand; the sound comes from the Notifier
                 TaskStore.settle()
                 break
@@ -165,7 +163,7 @@ fun App(
         val padding = PaddingValues(0.dp)
         Crossfade(navigator.tab, animationSpec = tween(160)) { tab -> when (tab) {
             0 -> HomeScreen(state, today, evening, navigator, padding, showScene, addFocus, onFocus = navigator::focus)
-            TAB_FOCUS -> PomodoroScreen(state, today, navigator, padding, showScene, finished, rested, onRead = { finished = null })
+            TAB_FOCUS -> PomodoroScreen(state, today, navigator, padding, showScene) { FocusEnd(state, answered) { answered = it } }
             TAB_CLIMBS -> ClimbsScreen(state, today, navigator)
             else -> SettingsScreen(state, padding, version, widgetSettings, settingsExtras)
         } }
@@ -184,12 +182,14 @@ fun App(
                 Column(Modifier.width(pane).fillMaxHeight()) {
                     TopTabs(navigator.tab) { navigator.tab = it }
                     UpdateBanner(state, version)
+                    if (navigator.tab == 0) FocusEnd(state, answered, Modifier.padding(top = 12.dp)) { answered = it }
                     Box(Modifier.weight(1f)) { Screen(showScene = false) }
                 }
             }
         } else {
             Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = topInset)) {
                 UpdateBanner(state, version)
+                if (navigator.tab == 0) FocusEnd(state, answered) { answered = it }
                 Box(Modifier.weight(1f)) { Screen(showScene = true) }
                 if (showTabs) TabBar(navigator.tab) { navigator.tab = it }
             }

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bestStreak, clean, dayKey, duration, focusByDay, left, leftovers, listOn, openStore, plus, repeatText, sceneOf, streak, tasksOn, week, weekText, weekToShow, weekday } from '../website/app/store.js';
+import { BREAK, asking, bestStreak, clean, dayKey, duration, focusByDay, left, leftovers, listOn, openStore, plus, repeatText, sceneOf, streak, tasksOn, week, weekText, weekToShow, weekday } from '../website/app/store.js';
 import { decode, docOf, encode, join, merge } from '../website/app/sync.js';
 import { eventsOn, eventsPath, eventTime, readEvents } from '../website/app/calendar.js';
 import { describe, readPlan } from '../website/app/quick.js';
@@ -122,11 +122,30 @@ test('pausing, more time and breaks', () => {
   assert.equal(left(store.state.focus, time.now), 15 * 6e4, 'stands still'); assert.equal(sceneOf(store.state, new Date(time.now)).progress, paused.progress);
   assert.deepEqual(open(storage).store.state.focus, store.state.focus, 'kept'); assert.deepEqual(store.state.focused, {}, 'not over yet');
   store.resume(); store.extend(); assert.equal(left(store.state.focus, time.now), 20 * 6e4);
-  wait(19); assert(store.state.focus); wait(1); assert.equal(store.state.focus, null); assert(store.state.tasks[0].done);
+  wait(19); assert(store.state.focus); wait(1); assert.equal(store.state.focus, null); assert(!store.state.tasks[0].done, 'only the user knows');
   assert.deepEqual(Object.values(store.state.focused), [30], 'without the pause');
   store.rest(); assert(!sceneOf(store.state, new Date(time.now)).focusing); assert.deepEqual(open(storage).store.state.focus, store.state.focus);
   for (let i = 0; i < 50; i++) store.extend(); assert.equal(left(store.state.focus, time.now), 180 * 6e4, 'three hours at most');
   wait(180); assert.equal(store.state.focus, null); assert.deepEqual(Object.values(store.state.focused), [30], 'a break is no work');
+});
+
+test('asking if the task is finished', () => {
+  const { store, storage, time, id, next } = open(), run = (title, minutes = 25) => { store.focus(id(title), minutes); time.now += minutes * 6e4; store.settle(); };
+  store.add('A', 2); store.add('B', 2); run('A');
+  const held = sceneOf(store.state, new Date(time.now)); assert(held.progress > .4 && !held.focusing, 'the boulder is held there');
+  assert.equal(asking(open(storage).store.state)?.title, 'A', 'kept');
+  store.closeFocus(false); assert.equal(asking(store.state), null); assert(store.state.tasks.every(t => !t.done)); assert.equal(sceneOf(store.state, new Date(time.now)).progress, 0);
+  assert.deepEqual(Object.values(store.state.focused), [25], 'the time counts either way');
+  run('A'); store.toggle(id('A')); assert.equal(store.state.ended, null, 'ticked in the list'); store.toggle(id('A')); assert.equal(asking(store.state), null);
+  run('A'); store.remove(id('A')); assert.equal(store.state.ended, null, 'deleted');
+  run('B'); store.focus(id('B'), 25); assert.equal(store.state.ended, null, 'the next one has begun'); store.stopFocus(); assert.equal(store.state.ended, null, 'cut short');
+  run('B'); next(); assert.equal(store.state.ended, null, 'long ago'); assert(!store.state.tasks.find(t => t.title === 'B').done);
+  store.rest(); time.now += 5 * 6e4; store.settle(); assert.equal(store.state.ended.taskId, BREAK); assert.equal(asking(store.state), null); store.closeFocus(false); assert.equal(store.state.ended, null);
+});
+
+test('syncing leaves a break alone', () => {
+  const a = open(), b = open(); a.store.add('A', 2); a.store.rest();
+  assert.deepEqual(merge(a.store.state, docOf(b.store.state)).focus, a.store.state.focus);
 });
 
 test('focus', () => {
@@ -134,7 +153,7 @@ test('focus', () => {
   store.add('A', 2); store.add('B', 2); store.focus(id('A'), 25);
   time.now += 10 * 6e4; const mid = sceneOf(store.state, new Date(time.now)); assert(mid.focusing && mid.progress > .1 && mid.progress < .5);
   time.now += 3600e3; store.settle();
-  assert(store.state.tasks.find(t => t.title === 'A').done); assert.equal(store.state.focus, null);
+  assert.equal(asking(store.state).title, 'A'); store.closeFocus(true); assert(store.state.tasks.find(t => t.title === 'A').done); assert.equal(store.state.focus, null); assert.equal(store.state.ended, null);
   assert.deepEqual(focusByDay(store.state), { '2026-12-24': 25 });
   store.focus(id('B'), 25); time.now += 7 * 6e4; store.stopFocus();
   assert.equal(focusByDay(store.state)['2026-12-24'], 32); assert(!store.state.tasks.find(t => t.title === 'B').done);

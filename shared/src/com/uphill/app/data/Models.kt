@@ -78,8 +78,10 @@ data class FocusSession(
         copy(endsAt = endsAt + minOf(minutes * 60_000L, MAX_FOCUS_MINUTES * 60_000L - left(now)).coerceAtLeast(0))
 
     /** Whether it ran its full time and that is news: not if it was cut short, nor long after, as when the device was off. */
-    fun justEnded(state: AppState, now: Long): Boolean =
-        state.focus?.startedAt != startedAt && running && now - endsAt in 0..3600_000 && (isBreak || state.tasks.any { it.id == taskId && it.done })
+    fun justEnded(state: AppState, now: Long): Boolean = state.ended?.startedAt == startedAt && now - endsAt in 0..3600_000
+
+    /** Whether what it left, a question or a word that the break is over, is out of date. */
+    fun isStale(now: Long): Boolean = now - endsAt > if (isBreak) 3600_000 else 12 * 3600_000
 
     companion object { const val BREAK = 0L }
 }
@@ -120,6 +122,8 @@ data class Settings(
     val focusSound: Boolean = true,
     val focusTone: Tone = Tone.BELLS,
     val focusSeconds: Int = 3,
+    /** Android only: it rings like an alarm, so also while the phone is on silent. */
+    val focusAlarm: Boolean = true,
     val dailyCap: Int = MAX_TASKS_PER_DAY,
     /** Computers only: show the live scene behind the desktop icons. Android asks the system instead. */
     val desktopWallpaper: Boolean = false,
@@ -145,6 +149,8 @@ data class AppState(
     /** Days on which every task was finished: each leaves a cairn on the horizon. */
     val summits: Set<String> = emptySet(),
     val focus: FocusSession? = null,
+    /** The session that ran out last, until the user says whether its task is finished; or the break, until they have seen that it is over. */
+    val ended: FocusSession? = null,
     /** Deleted tasks and when, so that syncing doesn't bring them back. */
     val gone: Map<Long, Long> = emptyMap(),
     /** When the settings that all devices share, the scene, its light and the daily cap, last changed. */
@@ -156,6 +162,9 @@ data class AppState(
 ) {
     /** Whether the climber pushes on: not in a break, nor while the timer is paused. */
     val pushing: Boolean get() = focus?.let { it.running && !it.isBreak } == true
+
+    /** The task the user is asked about: its session has run out, but only they know if it is finished. */
+    val asking: Task? get() = ended?.let { e -> tasks.firstOrNull { it.id == e.taskId && !it.done } }
 
     fun tasksOn(day: LocalDate): List<Task> {
         val key = day.toString()

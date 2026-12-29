@@ -34,7 +34,8 @@ object SceneModel {
         val total = tasks.sumOf { it.weight.units }
 
         // Steps, and a running focus session, creep the boulder up by their task's share, stopping just short.
-        val focus = state.focus
+        // After it the boulder is held there, until the user has said if the task is finished.
+        val focus = state.focus ?: state.ended
         val focusTask = focus?.let { f -> tasks.firstOrNull { it.id == f.taskId && !it.done } }
         val climbed = tasks.fold(0f) { sum, t ->
             val left = if (focus != null && t.id == focusTask?.id) (Task.ALMOST - t.share) * focus.fraction(System.currentTimeMillis()) else 0f

@@ -47,9 +47,12 @@ object Notifier {
     /** What the menu bar's timer calls when one of its entries is chosen. Kept here, or it would be cleared away. */
     private var press: Callback? = null
 
+    private var open: () -> Unit = {}
+
     /** [open] brings the window to the front. */
     fun start(open: () -> Unit) {
         runCatching { library?.getFunction("uphill_notify_start")?.invokeVoid(emptyArray()) }
+        this.open = open
         press = object : Callback {
             @Suppress("unused") fun callback(entry: Int) {
                 // Away from the Mac's main thread, which mustn't wait.
@@ -59,6 +62,7 @@ object Notifier {
                         2 -> TaskStore.extendFocus()
                         3 -> TaskStore.stopFocus()
                         4 -> open()
+                        5, 6 -> TaskStore.closeFocus(done = entry == 5) // under the notification, not the timer
                     }
                 }
             }
@@ -87,7 +91,7 @@ object Notifier {
         // In case Uphill is quit before the session ends. If not, it takes this back when it ends the session itself.
         state.focus?.takeIf { it.running }?.let { f ->
             json.put(
-                JSONObject().put("id", "focus").put("title", endTitle(f)).put("text", endText(state, f)).put("at", f.endsAt / 1000 + 3)
+                JSONObject().put("id", "focus").put("title", endTitle(f)).put("text", endText(state, f)).put("at", f.endsAt / 1000 + 3).put("ask", !f.isBreak)
                     .put("sound", if (state.settings.focusSound) "${state.settings.focusTone.file}.wav" else ""),
             )
         }
@@ -105,7 +109,7 @@ object Notifier {
         if (state.settings.focusSound) Bell.play(state.settings.focusTone, state.settings.focusSeconds)
         val title = endTitle(session)
         val text = endText(state, session)
-        if (IS_MAC) library?.let { l -> runCatching { l.getFunction("uphill_notify_now").invokeVoid(arrayOf(title.toByteArray() + 0, text.toByteArray() + 0)) } }
+        if (IS_MAC) library?.let { l -> runCatching { l.getFunction("uphill_notify_now").invokeVoid(arrayOf(title.toByteArray() + 0, text.toByteArray() + 0, if (session.isBreak) 0 else 1)) } }
         else thread(isDaemon = true, name = "focus") { runCatching { show(listOf(title to text)) } }
     }
 
@@ -139,7 +143,10 @@ object Notifier {
     /** Windows shows a notification only for an icon in its tray, so there is one for as long as that takes. */
     private fun show(due: List<Pair<String, String>>) {
         if (!SystemTray.isSupported()) return
-        val icon = TrayIcon(ImageIO.read(Notifier::class.java.getResource("/icon.png")), "Uphill").apply { isImageAutoSize = true }
+        val icon = TrayIcon(ImageIO.read(Notifier::class.java.getResource("/icon.png")), "Uphill").apply {
+            isImageAutoSize = true
+            addActionListener { open() } // a click on the notification
+        }
         SystemTray.getSystemTray().add(icon)
         due.forEach { (title, text) ->
             icon.displayMessage(title, text, TrayIcon.MessageType.NONE)

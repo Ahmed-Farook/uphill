@@ -40,4 +40,30 @@ screencapture -x "$out/mac-4-window.png"
 check "which opens its window" "$(windows)" 1
 check "in front" "$(front)" Uphill
 kill $pid; sleep 2
+
+# Closing the window during a session must not end it. $1 is the task, 0 for a break; $2 the seconds left.
+session() {
+  python3 - "$json" "$1" "$2" <<'P'
+import json,sys,time
+p=sys.argv[1]; s=json.load(open(p)); now=int(time.time()*1000); s.pop('ended',None)
+s['settings'].update(desktopWallpaper=False,lockScreen=False,quickKeys=0)
+s['focus']=dict(taskId=int(sys.argv[2]),startedAt=now-60000,endsAt=now+1000*int(sys.argv[3]))
+json.dump(s,open(p,'w'))
+P
+  "$app" & pid=$!
+  sleep 10
+  check "a session with its window" "$(windows)" 1
+  osascript -e "tell application \"System Events\" to click (first button of window \"Uphill\" of (first process whose unix id is $pid) whose subrole is \"AXCloseButton\")" >/dev/null
+  sleep 4
+}
+running() { kill -0 $pid 2>/dev/null && echo yes || echo no; }
+session 0 30
+check "closing it keeps the session going" "$(running) $(windows)" "yes 0"
+for i in $(seq 90); do [ "$(running)" = no ] && break; sleep 1; done
+check "and Uphill quits by itself after it" "$(running)" no
+session 1790000000000002 25
+sleep 15
+screencapture -x "$out/mac-5-question.png"
+check "it asks if the task is finished, with the window closed" "$(running) $(python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print(bool(s.get('ended')), [t.get('done',False) for t in s['tasks'] if t['title']=='Finish the slides'][0])" "$json")" "yes True False"
+kill $pid 2>/dev/null; sleep 2
 exit $failed

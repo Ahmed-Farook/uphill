@@ -7,8 +7,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import com.uphill.app.data.Tone
 
-/** Where Settings lets the user choose the sound. */
-const val SOUND_NOTE = "It follows your notification volume, so it stays quiet when your phone is on silent."
+const val HAS_SILENT_MODE = true
+
+/** Where the user chooses the sound. */
+fun soundNote(alarm: Boolean): String =
+    if (alarm) "It rings like an alarm, at your alarm volume." else "It follows your notification volume, so it stays quiet when your phone is on silent."
 
 /** A physical nudge: a short buzz when a task is ticked or a focus session ends. */
 class Feedback(private val ring: (Tone, Int) -> Unit, private val buzz: () -> Unit) {

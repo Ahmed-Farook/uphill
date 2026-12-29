@@ -11,17 +11,25 @@ private final class Presenter: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        defer { done() }
+        if let choice = ["done": 5, "open": 6][response.actionIdentifier] { return tellApp(Int32(choice)) }
         // The app's own link brings its window back, which may be closed while the wallpaper runs.
         let types = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]]
         if let scheme = (types?.first?["CFBundleURLSchemes"] as? [String])?.first, let link = URL(string: "\(scheme)://open") { NSWorkspace.shared.open(link) }
-        done()
     }
 }
 
 private let presenter = Presenter()
 
 @_cdecl("uphill_notify_start")
-public func notifyStart() { UNUserNotificationCenter.current().delegate = presenter }
+public func notifyStart() {
+    let answers = [UNNotificationAction(identifier: "done", title: "Done"), UNNotificationAction(identifier: "open", title: "Not yet")]
+    UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: ask, actions: answers, intentIdentifiers: [])])
+    UNUserNotificationCenter.current().delegate = presenter
+}
+
+/// The kind of notification that asks if the task is finished.
+private let ask = "ask"
 
 /// 0 if the user hasn't been asked, 1 if they said no, 2 if they said yes.
 @_cdecl("uphill_notify_status")
@@ -39,7 +47,7 @@ public func notifyStatus() -> Int32 {
 @_cdecl("uphill_notify_ask")
 public func notifyAsk() { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
 
-/// Replaces everything still to come with `json`: a list of {id, title, text, at, sound}, `at` in seconds since 1970.
+/// Replaces everything still to come with `json`: a list of {id, title, text, at, sound, ask}, `at` in seconds since 1970.
 /// `sound` is a file in the app, or empty for none; without it, the system's own is heard.
 @_cdecl("uphill_notify_schedule")
 public func notifySchedule(_ json: UnsafePointer<CChar>) {
@@ -51,6 +59,7 @@ public func notifySchedule(_ json: UnsafePointer<CChar>) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = item["text"] as? String ?? ""
+        if item["ask"] as? Bool == true { content.categoryIdentifier = ask }
         let sound = item["sound"] as? String
         content.sound = sound == "" ? nil : sound.map { UNNotificationSound(named: UNNotificationSoundName($0)) } ?? .default
         let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date(timeIntervalSince1970: at))
@@ -60,9 +69,10 @@ public func notifySchedule(_ json: UnsafePointer<CChar>) {
 
 /// Shows one right away, without a sound: the app plays its own.
 @_cdecl("uphill_notify_now")
-public func notifyNow(_ title: UnsafePointer<CChar>, _ text: UnsafePointer<CChar>) {
+public func notifyNow(_ title: UnsafePointer<CChar>, _ text: UnsafePointer<CChar>, _ asks: Int32) {
     let content = UNMutableNotificationContent()
     content.title = String(cString: title)
     content.body = String(cString: text)
+    if asks != 0 { content.categoryIdentifier = ask }
     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "focus-over", content: content, trigger: nil))
 }

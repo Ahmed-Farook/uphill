@@ -76,9 +76,10 @@ class AppTest {
         val saved = JSONObject(File(folder, "uphill.json").readText()).getJSONArray("tasks")
         assertEquals(listOf("Buy milk", "Read"), (0 until saved.length()).map { saved.getJSONObject(it).getString("title") })
 
-        // A session that has run out completes its task.
+        // A session that has run out, of a task the user then says is finished.
         TaskStore.startFocus(TaskStore.state.value.tasks.last().id, 0)
         TaskStore.settle()
+        TaskStore.closeFocus(done = true)
         assertTrue(TaskStore.state.value.tasks.all { it.done } && TaskStore.state.value.focus == null)
 
         rule.onNodeWithText("Focus").performClick()
@@ -89,7 +90,7 @@ class AppTest {
 
         // More than ten tasks is allowed, but only that comes with a warning.
         val warning = hasText("overloaded", substring = true)
-        rule.onAllNodesWithText("Custom")[2].performScrollTo().performClick()
+        rule.onAllNodesWithText("Custom")[0].performScrollTo().performClick()
         val cap = rule.onNodeWithContentDescription("Number of tasks")
         cap.performTextReplacement("10")
         rule.onNode(warning).assertDoesNotExist()
@@ -99,15 +100,17 @@ class AppTest {
         cap.performTextReplacement("0")
         assertEquals(12, TaskStore.state.value.settings.dailyCap)
 
+        rule.onNodeWithText("Focus").performClick()
         rule.onAllNodesWithText("Custom")[0].performScrollTo().performClick()
-        rule.onNodeWithContentDescription("Number of minutes").performTextReplacement("90")
-        assertEquals(90, TaskStore.state.value.settings.focusMinutes)
+        rule.onNodeWithContentDescription("Number of minutes").performTextReplacement("45")
+        assertEquals(45, TaskStore.state.value.settings.breakMinutes)
 
         // Every setting comes back after a restart.
         TaskStore.setWidgetColors(WidgetPalette(0xFFFFFF, 0x112233, 0x445566))
         TaskStore.setWidgetOpacity(40)
         TaskStore.save()
         assertEquals(TaskStore.state.value.settings, TaskStore.decode(File(folder, "uphill.json"))!!.settings)
+        rule.onNodeWithText("Settings").performClick()
         rule.onNodeWithText("Set as wallpaper").performScrollTo().performClick()
         assertTrue(TaskStore.state.value.settings.desktopWallpaper)
         rule.onNodeWithText("Turn off live wallpaper").assertIsDisplayed()

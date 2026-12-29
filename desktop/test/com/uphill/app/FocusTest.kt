@@ -9,10 +9,16 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import com.uphill.app.data.AppState
 import com.uphill.app.data.FocusSession
@@ -71,8 +77,8 @@ class FocusTest {
         rule.onNodeWithText("Start 25-minute focus").performClick()
         settle()
     }
-    private fun end() {
-        rule.onNodeWithText("End session").performSemanticsAction(SemanticsActions.OnClick) // it may be below the edge
+    private fun end(button: String = "End session") {
+        rule.onNodeWithText(button).performSemanticsAction(SemanticsActions.OnClick) // it may be below the edge
         settle()
         assertEquals(null, TaskStore.state.value.focus)
         rule.mainClock.autoAdvance = true
@@ -127,16 +133,14 @@ class FocusTest {
     @Test fun onlyAFullSessionThatJustEndedIsNews() {
         val start = 1_000_000_000L
         val session = FocusSession(1, start, start + 60_000)
-        val task = Task(1, "Read", Weight.MEDIUM, "2026-12-28", done = true)
-        val over = AppState(tasks = listOf(task))
+        val task = Task(1, "Read", Weight.MEDIUM, "2026-12-28")
+        val over = AppState(tasks = listOf(task), ended = session)
         assertTrue(session.justEnded(over, session.endsAt))
         assertTrue(session.justEnded(over, session.endsAt + 5_000))
-        assertFalse("ticked or ended early", session.justEnded(over, session.endsAt - 1))
+        assertFalse("ended early", session.justEnded(over, session.endsAt - 1))
         assertFalse("long ago", session.justEnded(over, session.endsAt + 2 * 3600_000))
-        assertFalse("still under way", session.justEnded(over.copy(focus = session), session.endsAt))
-        assertFalse("the task isn't done", session.justEnded(over.copy(tasks = listOf(task.copy(done = false))), session.endsAt))
-        assertFalse("the task was deleted", session.justEnded(AppState(), session.endsAt))
-        assertEquals("Read is done. The boulder moved up.", endText(over, session))
+        assertFalse("still under way", session.justEnded(AppState(listOf(task), focus = session), session.endsAt))
+        assertEquals("Did you finish “Read”?", endText(over, session))
     }
 
     @Test fun pausingStandsStillAndMoreTimeIsAdded() {
@@ -171,7 +175,7 @@ class FocusTest {
         val state = AppState(listOf(Task(1, "Read", Weight.MEDIUM, "2026-12-28")), focus = rest)
         assertFalse(state.pushing)
         assertEquals(emptyMap<Long, Int>(), TaskStore.stamp(state, state.copy(focus = null)).focused)
-        assertTrue("news, though no task is done", rest.justEnded(state.copy(focus = null), now))
+        assertTrue("news, though no task is done", rest.justEnded(state.copy(focus = null, ended = rest), now))
         assertEquals("Break's over", endTitle(rest))
         assertEquals("syncing leaves it alone", rest, state.merge(SyncDoc.of(AppState())).focus)
     }
@@ -203,12 +207,89 @@ class FocusTest {
         settle(); settle()
     }
 
+    /** Lets the session under way run out now. */
+    private fun runOut() {
+        rule.runOnIdle {
+            TaskStore.stopFocus()
+            val id = TaskStore.state.value.tasks.first { it.title == "First" }.id
+            TaskStore.startFocus(id, 0)
+            TaskStore.settle()
+        }
+        settle(); settle()
+    }
+
+    @Test fun theUserIsAskedIfTheTaskIsFinished() = answers(phone = true)
+
+    @Test fun theUserIsAskedOnAComputerToo() = answers(phone = false)
+
+    private fun answers(phone: Boolean) {
+        show(phone)
+        fun done() = TaskStore.state.value.tasks.first { it.title == "First" }.done
+        runOut()
+        assertFalse("only the user knows", done())
+        rule.onNodeWithText("Did you finish “First”?").assertExists() // on Home too
+        javax.imageio.ImageIO.write(rule.onRoot().captureToImage().toAwtImage(), "png", File("build/question-$phone.png"))
+        TaskStore.save()
+        assertEquals("kept", TaskStore.state.value.ended, TaskStore.decode(File(folder, "uphill.json"))!!.ended)
+        rule.onNodeWithText("Not yet").performClick(); rule.waitForIdle()
+        assertFalse(done())
+        rule.onNodeWithText("“First” stays on your list. The boulder waits for you.").assertExists()
+        rule.onNodeWithText("No break").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("No break").assertDoesNotExist()
+
+        tab("Focus")
+        runOut()
+        rule.onNodeWithText("Done").performClick(); rule.waitForIdle()
+        assertTrue(done())
+        assertEquals(null, TaskStore.state.value.ended)
+        rule.onNodeWithText("“First” is done. The boulder moved up.").assertExists()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("5-minute break").performClick(); settle(); settle()
+        assertTrue(TaskStore.state.value.focus!!.isBreak)
+        end("End break")
+    }
+
+    @Test fun aQuestionEndsWithItsTask() {
+        show(phone = true)
+        fun first() = TaskStore.state.value.tasks.first { it.title == "First" }.id
+        runOut(); rule.runOnIdle { TaskStore.toggle(first()) }
+        assertEquals("ticked in the list", null, TaskStore.state.value.ended)
+        rule.runOnIdle { TaskStore.toggle(first()) }
+        runOut(); rule.runOnIdle { TaskStore.startBreak(); TaskStore.stopFocus() }
+        assertEquals("the next one has begun", null, TaskStore.state.value.ended)
+        runOut(); rule.runOnIdle { TaskStore.delete(first()) }
+        assertEquals("deleted", null, TaskStore.state.value.ended)
+        val old = FocusSession(1, 1000, 2000)
+        assertTrue(old.isStale(2000 + 13 * 3600_000)); assertFalse(old.isStale(2000 + 11 * 3600_000))
+    }
+
+    @Test fun theChoicesAreInTheFocusTab() {
+        show(phone = true)
+        tab("Settings")
+        for (gone in listOf("Focus length", "Break length", "When time is up")) rule.onNodeWithText(gone).assertDoesNotExist()
+        tab("Focus")
+        rule.onAllNodesWithText("Custom")[0].performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Number of minutes").performTextReplacement("90"); rule.waitForIdle()
+        assertEquals(90, TaskStore.state.value.settings.focusMinutes)
+        rule.onNodeWithText("Start 90-minute focus").assertExists()
+        rule.onNodeWithText("Bowl").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(Tone.BOWL, TaskStore.state.value.settings.focusTone)
+        rule.onNodeWithText("Break length").performScrollTo()
+        rule.onNodeWithText("Silent").performScrollTo().performClick(); rule.waitForIdle()
+        assertFalse(TaskStore.state.value.settings.focusSound)
+        rule.onNodeWithText("10 seconds").assertDoesNotExist()
+        TaskStore.setFocusTone(Tone.BELLS)
+    }
+
     @Test fun theSoundCanBeChosenAndTurnedOff() {
         TaskStore.init(folder)
         TaskStore.setFocusTone(Tone.BOWL)
         TaskStore.setFocusSeconds(10)
         TaskStore.setFocusSound(false)
+        TaskStore.setFocusAlarm(false)
         TaskStore.save()
+        assertFalse(TaskStore.decode(File(folder, "uphill.json"))!!.settings.focusAlarm)
+        TaskStore.setFocusAlarm(true)
         val kept = TaskStore.decode(File(folder, "uphill.json"))!!.settings
         assertEquals(Triple(false, Tone.BOWL, 10), Triple(kept.focusSound, kept.focusTone, kept.focusSeconds))
         File(folder, "old.json").writeText("""{"tasks":[],"settings":{"focusSound":false}}""")

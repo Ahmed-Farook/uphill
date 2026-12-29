@@ -82,6 +82,7 @@ class ReminderReceiver : BroadcastReceiver() {
             TaskStore.settle()
             Notifier.showDue(context)
         }
+        val asked = TaskStore.state.value.asking
         when (intent.action) {
             null -> {}
             PAUSE_FOCUS -> TaskStore.pauseFocus()
@@ -89,11 +90,13 @@ class ReminderReceiver : BroadcastReceiver() {
             EXTEND_FOCUS -> TaskStore.extendFocus()
             END_FOCUS -> TaskStore.stopFocus()
             START_BREAK -> TaskStore.startBreak()
+            TASK_DONE, TASK_OPEN -> TaskStore.closeFocus(done = intent.action == TASK_DONE)
             HIDE_FOCUS -> return TimerService.leave(keep = false)
             else -> FocusNotice.forget(context) // a restart or an update has taken the timer off the screen
         }
         TaskStore.save() // before Android may stop the app again
         Notifier.refresh(context)
+        if (asked != null && (intent.action == TASK_DONE || intent.action == TASK_OPEN)) FocusNotice.answered(context, asked.title, intent.action == TASK_DONE)
         WidgetLight.follow(context)
     }
 }

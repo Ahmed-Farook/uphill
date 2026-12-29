@@ -12,8 +12,10 @@ import javax.sound.sampled.Clip
 import javax.sound.sampled.LineEvent
 import kotlin.concurrent.thread
 
-/** Where Settings lets the user choose the sound. */
-const val SOUND_NOTE = "A click or a key press in Uphill stops it early."
+const val HAS_SILENT_MODE = false
+
+/** Where the user chooses the sound. */
+@Suppress("UNUSED_PARAMETER") fun soundNote(alarm: Boolean): String = "A click or a key press in Uphill stops it early."
 
 /** Computers don't buzz, so ticking a task is silent there. */
 class Feedback {

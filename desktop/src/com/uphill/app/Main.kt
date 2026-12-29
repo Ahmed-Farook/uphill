@@ -111,10 +111,18 @@ fun main(args: Array<String>) {
             shows++
             windowState.isMinimized = false
         }
+        /** A session goes on without the window too, until it has rung and the user has said if the task is finished. */
+        val busy = state.focus != null || state.ended != null
         fun close() {
             placement.save(windowState)
-            // The wallpaper and the keys live in this process, so closing the window must not end it.
-            if (stays) open = false else exitApplication()
+            // The wallpaper, the keys and the timer live in this process, so closing the window must not end it.
+            if (stays || busy) open = false else exitApplication()
+        }
+        LaunchedEffect(open, stays, busy, quickAdd, state.ended) {
+            if (open || stays || quickAdd || state.focus != null || state.asking != null) return@LaunchedEffect
+            delay(if (state.ended != null) 40_000 else 1_000) // the end of a break is only heard
+            TaskStore.closeFocus(done = false)
+            exitApplication()
         }
 
         LaunchedEffect(Unit) { withContext(Dispatchers.IO) { AssistantLink(folder).watch() } }
@@ -146,12 +154,17 @@ fun main(args: Array<String>) {
             }
         }
         // On Windows a session also keeps the icon there, to pause or end it from.
-        if (!IS_MAC && (stays || focus != null)) {
+        if (!IS_MAC && (stays || busy)) {
             Tray(painterResource("icon.png"), tooltip = if (focus == null) "Uphill" else "$clock ${focusName(state, focus)}".take(60), onAction = ::show) {
                 if (focus != null) {
                     Item(if (focus.running) "Pause" else "Resume") { if (focus.running) TaskStore.pauseFocus() else TaskStore.resumeFocus() }
                     Item("Add $MORE_MINUTES minutes") { TaskStore.extendFocus() }
                     Item(if (focus.isBreak) "End break" else "End session") { TaskStore.stopFocus() }
+                    Separator()
+                }
+                state.asking?.let { task ->
+                    Item("“${task.title.take(40)}” is done") { TaskStore.closeFocus(done = true) }
+                    Item("Not yet") { TaskStore.closeFocus(done = false) }
                     Separator()
                 }
                 Item("Open Uphill", onClick = ::show)

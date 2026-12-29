@@ -31,7 +31,11 @@ object Reminders {
 fun endTitle(session: FocusSession): String = if (session.isBreak) "Break's over" else "Time's up"
 
 fun endText(state: AppState, session: FocusSession): String =
-    if (session.isBreak) "Ready for the next push?" else "${state.tasks.firstOrNull { it.id == session.taskId }?.title ?: "Your task"} is done. The boulder moved up."
+    if (session.isBreak) "Ready for the next push?" else "Did you finish “${state.tasks.firstOrNull { it.id == session.taskId }?.title ?: "your task"}”?"
+
+/** What the user hears back after answering that. */
+fun answerText(title: String, done: Boolean): String =
+    if (done) "“$title” is done. The boulder moved up." else "“$title” stays on your list. The boulder waits for you."
 
 /** What the timer is for, under the time left. */
 fun focusName(state: AppState, session: FocusSession): String =
