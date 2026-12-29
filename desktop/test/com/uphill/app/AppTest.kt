@@ -61,6 +61,7 @@ class AppTest {
             }
         }
 
+        rule.onNodeWithText("Add a task").performClick()
         rule.onNode(hasSetTextAction()).performTextInput("Buy milk")
         rule.onNode(hasSetTextAction()).performImeAction()
         rule.onNodeWithText("Buy milk").assertIsDisplayed()

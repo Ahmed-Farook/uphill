@@ -58,12 +58,12 @@ const installed = navigator.standalone || matchMedia('(display-mode: standalone)
 const pages = { home, focus, climbs, settings };
 /** Which tasks Home lists; also how many days ahead each list begins. */
 const TODAY = 0, TOMORROW = 1, LATER = 2;
-let page = 'home', list = TODAY, draft = '', asTyped = false, opened = null, weight = 2, picked = null, custom = {}, month = store.today().slice(0, 7), day = store.today(), monday = weekStart(day), poster = false, wanted = null, allEvents = '', seenWeek = '', prompt = null, hintClosed = false;
+let page = 'home', list = TODAY, draft = '', adding = false, asTyped = false, opened = null, weight = 2, picked = null, custom = {}, month = store.today().slice(0, 7), day = store.today(), monday = weekStart(day), poster = false, wanted = null, allEvents = '', seenWeek = '', prompt = null, hintClosed = false;
 try { hintClosed = !!storage.getItem('uphill.hint'); seenWeek = storage.getItem('uphill.week') ?? ''; } catch { /* blocked */ }
 
 function go() {
   page = location.hash.slice(1) in pages ? location.hash.slice(1) : 'home';
-  opened = null; custom = {}; day = store.today(); month = day.slice(0, 7);
+  opened = null; adding = false; custom = {}; day = store.today(); month = day.slice(0, 7);
   monday = wanted ?? weekStart(day); poster = !!wanted; wanted = null;
   if (page === 'settings') sync.check();
   render(); scrollTo(0, 0);
@@ -79,6 +79,9 @@ function toast(text) {
 
 function home(s) {
   const today = store.today(), on = plus(today, list), tasks = list === LATER ? laterThan(s, plus(today, 1)) : listOn(s, on), cap = s.settings.dailyCap, old = leftovers(s, today), todays = listOn(s, today), back = weekToShow(s, today, new Date().getHours() >= 17, seenWeek);
+  const room = list === LATER || tasks.length < cap;
+  if (!room) adding = false;
+  const typing = adding || !!draft;
   return [
     h('header', { class: 'head', k: 'head' }, h('h1', null, 'Today'), h('p', null, longDay(today) + (streak(s, today) ? ` · ${streak(s, today)}-day streak` : ''))),
     h('div', { class: 'steps', k: 'steps', 'aria-hidden': 'true' }, todays.sort((a, b) => b.done - a.done).map(t => h('i', null, h('b', { style: `width:${share(t) * 100}%` })))),
@@ -91,16 +94,18 @@ function home(s) {
       h('div', { class: 'pills' }, pill('Look back', () => { wanted = back.start; saw(back.start); location.hash = 'climbs'; }, true), pill('Not now', () => { saw(back.start); render(); }))),
     old.length > 0 && h('section', { class: 'card', k: 'old' }, h('h2', null, `${old.length} unfinished from before`), h('p', { class: 'note' }, 'Bring them into today, or let them go.'),
       h('div', { class: 'pills' }, pill('Carry over', store.carryOver, true), pill('Let go', store.letGo))),
-    h('div', { class: 'days', k: 'days' }, ['Today', 'Tomorrow', 'Later'].map((text, v) => h('button', { type: 'button', 'aria-pressed': String(list === v), onclick: () => { list = v; opened = null; render(); } }, text)), list !== LATER && h('span', null, `${tasks.length} of ${cap}`)),
+    h('div', { class: 'days', k: 'days' }, ['Today', 'Tomorrow', 'Later'].map((text, v) => h('button', { type: 'button', 'aria-pressed': String(list === v), onclick: () => { list = v; opened = null; adding = false; render(); } }, text)), list !== LATER && h('span', null, `${tasks.length} of ${cap}`)),
     list !== LATER && eventCard(on, today),
     !tasks.length && h('p', { class: 'empty', k: 'empty' }, list === LATER ? 'Nothing planned further ahead. Type a task with its day, like \u201CDentist Friday 10am\u201D.' : list ? `What should tomorrow start with? Add up to ${cap}.` : `What would make today a good day? Add up to ${cap}.`),
     h('ul', { id: 'tasks', k: 'tasks' }, tasks.map((t, i) => [list === LATER && t.date !== tasks[i - 1]?.date && h('li', { class: 'when', k: t.date }, dayName(t.date, today)), row(s, t, t.date, tasks)])),
-    (list === LATER || tasks.length < cap) && h('form', { id: 'add', k: 'add', onsubmit: submit },
-      h('input', { id: 'title', k: 'title', 'aria-label': 'Add a task', placeholder: 'Add a task', maxlength: 200, autocomplete: 'off', enterkeyhint: 'done', value: draft, oninput: e => { draft = e.target.value; if (!draft.trim()) asTyped = false; render(); } }),
-      h('button', { type: 'button', class: 'pill', k: 'weight', 'aria-label': 'Weight: ' + WEIGHTS[weight - 1], onclick: () => { weight = weight % 3 + 1; render(); } }, WEIGHTS[weight - 1]),
-      h('button', { class: 'icon', k: 'plus', 'aria-label': 'Add the task' }, icon('M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z'))),
+    room && !typing && h('button', { type: 'button', class: 'addtask', k: 'open', onclick: () => { adding = true; render(); $('title')?.focus(); showAdd(); } }, icon('M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z'), 'Add a task'),
+    room && typing && h('form', { id: 'add', k: 'add', onsubmit: submit },
+      h('div', { class: 'line' },
+        h('input', { id: 'title', k: 'title', 'aria-label': 'Task', placeholder: 'Type a task here', maxlength: 200, autocomplete: 'off', enterkeyhint: 'done', value: draft, oninput: e => { draft = e.target.value; if (!draft.trim()) asTyped = false; render(); showAdd(); }, onkeydown: e => { if (e.key === 'Escape') closeAdd(); } }),
+        draft.trim() ? h('button', { class: 'pill main', k: 'do' }, 'Add') : h('button', { type: 'button', class: 'pill', k: 'close', onclick: closeAdd }, 'Close')),
+      h('div', { class: 'weights', role: 'radiogroup', 'aria-label': 'Weight' }, WEIGHTS.map((text, i) => h('button', { type: 'button', role: 'radio', class: weight === i + 1 ? 'pill main' : 'pill', 'aria-checked': String(weight === i + 1), onclick: () => { weight = i + 1; render(); $('title')?.focus(); } }, text)))),
     list !== LATER && tasks.length >= cap ? h('p', { class: 'under', k: 'under' }, list ? 'Tomorrow\u2019s hill is full.' : 'Today\u2019s hill is full. Finish these first.') : understood(s, on)
-      ?? h('p', { class: 'under', k: 'under' }, list === LATER ? 'Say when, like \u201CFriday 10am\u201D or \u201CMarch 3\u201D.' : tasks.length < 2 ? 'Try \u201CGym tomorrow 6pm\u201D or \u201CRead every day\u201D.' : touch.matches ? 'Hold a task and drag to reorder it.' : 'Drag a task to reorder it.'),
+      ?? h('p', { class: 'under', k: 'under' }, !typing && (list === LATER || !tasks.length) ? '' : list === LATER ? 'Say when, like \u201CFriday 10am\u201D or \u201CMarch 3\u201D.' : typing ? 'Try \u201CGym tomorrow 6pm\u201D or \u201CRead every day\u201D.' : touch.matches ? 'Hold a task and drag to reorder it.' : 'Drag a task to reorder it.'),
   ];
 }
 /** What is on the user's calendar that day: at most three until the rest is asked for, as the tasks are what Home is about. */
@@ -125,18 +130,33 @@ function understood(s, on) {
     use.time >= 0 && !full && h('small', null, sync.state.on ? 'Your other Uphill apps will remind you.' : 'Shown on the task. Only the apps can remind you.')),
     found && h('button', { type: 'button', k: 'typed', onclick: () => { asTyped = !asTyped; render(); $('title')?.focus(); } }, asTyped ? 'Use the date' : 'Keep as typed'));
 }
+/** Keeps the weights and what was understood in sight too, above the tabs or the keyboard. */
+function showAdd() {
+  if (!$('add')) return;
+  const v = window.visualViewport, tabs = document.querySelector('.tabs').getBoundingClientRect().top;
+  const end = Math.min(v ? v.offsetTop + v.height : innerHeight, tabs > innerHeight / 2 ? tabs : innerHeight);
+  const over = ($('add').nextElementSibling ?? $('add')).getBoundingClientRect().bottom + 12 - end;
+  if (over > 0) scrollBy(0, over);
+}
+window.visualViewport?.addEventListener('resize', () => { if (document.activeElement === $('title')) showAdd(); });
+function closeAdd() {
+  adding = asTyped = false; draft = '';
+  if ($('title')) $('title').value = '';
+  render(); document.querySelector('.addtask')?.focus();
+}
 function submit(e) {
   e.preventDefault();
+  if (!draft.trim()) return closeAdd();
   const on = plus(store.today(), list), { use } = plan(on), typed = draft;
   draft = ''; // before the store changes, which draws the page again
   if (store.add(use.title, weight, use.day, use.time, use.days)) {
-    asTyped = false; keep();
+    asTyped = false; weight = 2; keep();
     const name = dayName(use.day, store.today());
     if (use.day !== on) toast(`Added for ${use.day <= plus(store.today(), 1) ? name.toLowerCase() : name}.`);
   } else draft = typed;
   const field = $('title');
   if (field) { field.value = draft; field.focus(); }
-  render();
+  render(); showAdd();
 }
 
 function row(s, t, on, tasks) {

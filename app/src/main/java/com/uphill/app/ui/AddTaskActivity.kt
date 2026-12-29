@@ -44,7 +44,7 @@ class AddTaskActivity : ComponentActivity() {
                 SectionTitle("New task", "$count of ${state.settings.dailyCap}")
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { focus.requestFocus() }
-                AddTask(focus, onAdded = ::finish)
+                AddTaskBar(focus, onAdded = ::finish)
             }
         }
     }

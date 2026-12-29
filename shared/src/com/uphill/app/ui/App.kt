@@ -70,6 +70,9 @@ class Navigator(tab: Int = 0) {
     var addRequests by mutableIntStateOf(0)
         private set
 
+    /** Whether Home's "Add a task" button has made way for the field. */
+    var adding by mutableStateOf(false)
+
     /** Which tasks Home lists: today's, tomorrow's or later ones. */
     var list by mutableIntStateOf(LIST_TODAY)
 
@@ -96,6 +99,7 @@ class Navigator(tab: Int = 0) {
     fun newTask() {
         tab = 0
         list = LIST_TODAY
+        adding = true
         addRequests++
     }
 

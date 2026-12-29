@@ -1,7 +1,7 @@
-When a focus session ends, Uphill now asks if you finished the task, and the timer rings like an alarm.
-- You got this build as an update. Tell me if the banner or the installing went wrong anywhere.
-- Put your phone on silent and start a 1-minute session (Focus, then Length, then Custom). It should still ring.
-- Answer Done or Not yet in the notification. The sound should stop, and only Done should tick the task.
-- Do it once more, and answer inside the app this time.
-- In the Focus tab, choose "Not on silent" and try again. It should stay quiet.
-- Take the break it offers.
+Adding a task is clearer now: one button that says so, and one box to type in.
+- Tap "Add a task" on Home. The keyboard should come up by itself, with no second tap.
+- Type a task, tap Light, Medium or Heavy below it, then tap Add. The box stays open for the next one.
+- Tap Close to leave the box. It shows when nothing is typed.
+- Try "Gym tomorrow 6pm". It should still say what it understood.
+- Look at it on Tomorrow and Later too, and with many tasks. Nothing should hide behind the keyboard.
+- The widget should work just as before.

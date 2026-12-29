@@ -141,7 +141,7 @@ class RepeatTest {
             val state by TaskStore.state.collectAsState()
             UphillTheme(state.settings.theme, desktop = true) { App(state, "test", allowTwoPane = true) }
         }
-        fun add(title: String) { rule.onNode(hasSetTextAction()).performTextInput(title); rule.onNode(hasSetTextAction()).performImeAction(); rule.waitForIdle() }
+        fun add(title: String) { rule.onNodeWithText("Add a task").performClick(); rule.onNode(hasSetTextAction()).performTextInput(title); rule.onNode(hasSetTextAction()).performImeAction(); rule.waitForIdle(); rule.onNodeWithText("Close").performClick(); rule.waitForIdle() }
         fun shot(name: String) = ImageIO.write(rule.onRoot().captureToImage().toAwtImage(), "png", File("build/$name.png"))
         fun tasks(day: LocalDate) = TaskStore.state.value.tasksOn(day).map { it.title }
 

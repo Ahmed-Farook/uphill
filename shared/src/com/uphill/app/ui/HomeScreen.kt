@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,12 +38,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -53,6 +58,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -114,6 +124,10 @@ fun HomeScreen(
     val cap = state.settings.dailyCap
 
     val list = rememberLazyListState()
+    val room by remember { derivedStateOf { list.layoutInfo.viewportSize.height } }
+    // With the day full there is no field, and it should not be back by itself once there is room again.
+    LaunchedEffect(tasks.size >= cap, navigator.adding) { if (!later && tasks.size >= cap) navigator.adding = false }
+    DisposableEffect(Unit) { onDispose { navigator.adding = false } }
     val sorter = remember(day) { Sorter(list) }
     // While one is dragged the list shows its new place, but only letting go makes it so.
     val shown = sorter.order?.let { order -> tasks.sortedBy { t -> order.indexOf(t.id).takeIf { it >= 0 } ?: Int.MAX_VALUE } } ?: tasks
@@ -192,7 +206,7 @@ fun HomeScreen(
             }
         }
 
-        item { DaySwitch(navigator.list, if (later) "" else if (M.desktop) "${tasks.size} of $cap" else "${tasks.size}/$cap") { navigator.list = it } }
+        item { DaySwitch(navigator.list, if (later) "" else if (M.desktop) "${tasks.size} of $cap" else "${tasks.size}/$cap") { navigator.list = it; navigator.adding = false } }
 
         if (!later) item(key = "events") { Events(day, today) }
 
@@ -234,13 +248,14 @@ fun HomeScreen(
                 Divider(start = M.textStart)
             }
         }
-        item {
+        // Named, or each task added above it would start it afresh.
+        item(key = "add") {
             if (later || tasks.size < cap) AddTask(
-                addFocus, day,
-                hint = if (later) "Say when, like \u201CFriday 10am\u201D or \u201CMarch 3\u201D."
-                else if (tasks.isEmpty()) null else if (M.desktop) "Drag a task to reorder it. For notes, steps, repeating and more, point at it and click \u22EF."
+                addFocus, navigator.adding, day,
+                hint = if (later || tasks.isEmpty()) null else if (M.desktop) "Drag a task to reorder it. For notes, steps, repeating and more, point at it and click \u22EF."
                 else "Hold a task and drag to reorder it. Tap \u22EF for notes, steps, repeating and more.",
-            )
+                above = tasks.size, room = room,
+            ) { navigator.adding = it }
             else Text(
                 if (planning) "Tomorrow's hill is full." else "Today's hill is full. Finish these first.",
                 style = Type.caption, color = P.textSecondary,
@@ -469,97 +484,209 @@ private fun TaskRow(task: Task, days: Int, focusing: Boolean, planned: Boolean, 
 }
 
 /**
- * One grey bar, like Uber's "Where to?" box: type the task, tap the weight pill to change how heavy
- * it is, and the round button adds it. A day or time typed along with it is understood, and shown
- * below before it counts. [day] is the open list's.
+ * Home's way to add a task: a button that says so, and in its place, once pressed, a field with the
+ * keyboard up and the three weights below it. It stays open for the next task until the user closes it.
+ * [above] is how many tasks the list has, and [room] its height, which the keyboard takes from.
  */
 @Composable
-internal fun AddTask(focus: FocusRequester, day: LocalDate = TaskStore.today(), hint: String? = null, onAdded: () -> Unit = {}) {
-    val state by TaskStore.state.collectAsState()
-    val notifications = rememberNotifications()
-    var title by remember { mutableStateOf("") }
-    var weight by remember { mutableStateOf(Weight.MEDIUM) }
-    /** The user wants the line as it is, whatever it may seem to say. */
-    var asTyped by remember { mutableStateOf(false) }
-    var added by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(added) {
-        delay(5_000)
-        added = null
+private fun AddTask(focus: FocusRequester, open: Boolean, day: LocalDate, hint: String?, above: Int, room: Int, onOpen: (Boolean) -> Unit) {
+    val task = rememberNewTask(day) {}
+    val shown = open || task.title.isNotBlank()
+    if (!shown) {
+        Column {
+            Row(
+                Modifier.padding(horizontal = 16.dp).padding(top = 14.dp).fillMaxWidth().height(M.button)
+                    .clip(RoundedCornerShape(M.corner + 2.dp)).background(P.primary).clickable(role = Role.Button) { onOpen(true) },
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Add, null, tint = P.onPrimary, modifier = Modifier.size(if (M.desktop) 18.dp else 22.dp))
+                Text("Add a task", style = Type.body.copy(fontWeight = FontWeight.Bold), color = P.onPrimary, modifier = Modifier.padding(start = 8.dp))
+            }
+            (task.added ?: hint)?.let { AddHint(it, strong = task.added != null) }
+        }
+        return
     }
-    val today = TaskStore.today()
-    val understood = if (title.isBlank()) null else readPlan(title, day)
-    val plan = understood?.takeUnless { asTyped } ?: Plan(title.trim(), day)
-    val full = title.isNotBlank() && state.tasksOn(plan.day).size >= state.settings.dailyCap
-    fun submit() {
-        // Read again: the clock may have moved on since the last key.
-        val now = if (asTyped) plan else readPlan(title, day) ?: plan
-        if (!TaskStore.add(now.title, weight, now.day, now.time, now.days)) return
-        if (now.time >= 0 && !notifications.allowed) notifications.ask()
-        added = if (now.day == day) null else "Added for ${dayName(now.day, today).replaceFirstChar { if (now.day <= today.plusDays(1)) it.lowercase() else "$it" }}."
-        title = ""
-        asTyped = false
-        onAdded()
-    }
-    // The keyboard only leaves room for the line itself; what was understood has to be seen too.
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    // The field scrolls into view by itself, but the weights and what was understood have to be seen too.
     val whole = remember { BringIntoViewRequester() }
-    LaunchedEffect(understood != null, full) { if (title.isNotBlank()) whole.bringIntoView() }
+    LaunchedEffect(above, room, task.understood != null, task.full) {
+        withFrameNanos { } // once everything is in its new place
+        whole.bringIntoView()
+    }
+    fun close() {
+        task.title = ""
+        task.asTyped = false
+        onOpen(false)
+    }
     Column(Modifier.bringIntoViewRequester(whole)) {
+        Row(
+            Modifier.padding(horizontal = 16.dp).padding(top = 14.dp).fillMaxWidth().height(M.field)
+                .clip(RoundedCornerShape(M.corner + 2.dp)).background(P.surface).padding(start = 4.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TitleField(
+                task, "Type a task here",
+                Modifier.weight(1f).focusRequester(focus).onPreviewKeyEvent { e -> (e.key == Key.Escape).also { if (it && e.type == KeyEventType.KeyDown) close() } },
+            ) { if (task.title.isBlank()) close() else task.submit() }
+            val ready = task.title.isNotBlank()
+            Text(
+                if (ready) "Add" else "Close", style = Type.label,
+                color = if (!ready || task.full) P.textSecondary else P.onPrimary,
+                modifier = Modifier.clip(RoundedCornerShape(50))
+                    .background(if (!ready) Color.Transparent else if (task.full) P.surfaceStrong else P.primary)
+                    .clickable(role = Role.Button) {
+                        if (!ready) close() else {
+                            task.submit()
+                            focus.requestFocus() // a click with a mouse takes it away
+                        }
+                    }
+                    .padding(horizontal = 18.dp, vertical = if (M.desktop) 7.dp else 12.dp),
+            )
+        }
+        Row(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Weight.entries.forEach { w ->
+                val on = w == task.weight
+                Text(
+                    w.label, style = Type.label, color = if (on) P.onPrimary else P.text,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) P.primary else P.surface)
+                        .selectable(on, role = Role.RadioButton) {
+                            task.weight = w
+                            focus.requestFocus()
+                        }
+                        .padding(horizontal = if (M.desktop) 14.dp else 18.dp, vertical = if (M.desktop) 6.dp else 12.dp),
+                )
+            }
+        }
+        TaskPlan(task) {
+            AddHint(
+                task.added ?: if (day > task.today.plusDays(1)) "Say when, like \u201CFriday 10am\u201D or \u201CMarch 3\u201D."
+                else "Try \u201CGym tomorrow 6pm\u201D or \u201CRead every day\u201D.",
+                strong = task.added != null,
+            )
+        }
+    }
+}
+
+/**
+ * The widget's and the shortcut's way to add a task, in a small window of its own: one grey bar, where
+ * a tap on the weight pill changes how heavy the task is and the round button adds it.
+ */
+@Composable
+internal fun AddTaskBar(focus: FocusRequester, onAdded: () -> Unit) {
+    val task = rememberNewTask(TaskStore.today(), onAdded)
+    Column {
         Row(
             Modifier.padding(horizontal = 16.dp).padding(top = 14.dp).fillMaxWidth().height(M.field)
                 .clip(RoundedCornerShape(M.corner + 2.dp)).background(P.surface).padding(start = if (M.desktop) 12.dp else 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // On a phone the line needs the room.
-            if (M.desktop || title.isEmpty()) Icon(Icons.Add, null, tint = if (M.desktop) P.textSecondary else P.text, modifier = Modifier.size(if (M.desktop) 18.dp else 22.dp))
-            BasicTextField(
-                value = title,
-                onValueChange = {
-                    title = it.take(120)
-                    if (it.isBlank()) asTyped = false
-                },
-                singleLine = true,
-                textStyle = Type.body.copy(color = P.text),
-                cursorBrush = SolidColor(P.text),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.weight(1f).padding(horizontal = 12.dp).focusRequester(focus),
-                decorationBox = { field ->
-                    Box {
-                        if (title.isEmpty()) Text("Add a task", style = Type.body, color = P.textSecondary)
-                        field()
-                    }
-                },
-            )
+            if (M.desktop || task.title.isEmpty()) Icon(Icons.Add, null, tint = if (M.desktop) P.textSecondary else P.text, modifier = Modifier.size(if (M.desktop) 18.dp else 22.dp))
+            TitleField(task, "Add a task", Modifier.weight(1f).focusRequester(focus)) { task.submit() }
             Text(
-                weight.label,
+                task.weight.label,
                 style = Type.label,
                 color = P.text,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (P.dark) P.surfaceStrong else Color.White)
-                    .clickable { weight = Weight.entries[(weight.ordinal + 1) % Weight.entries.size] }
+                    .clickable { task.weight = Weight.entries[(task.weight.ordinal + 1) % Weight.entries.size] }
                     .padding(horizontal = 12.dp, vertical = if (M.desktop) 5.dp else 8.dp),
             )
             Box(Modifier.padding(start = 8.dp)) {
-                IconBadge(Icons.Add, filled = title.isNotBlank() && !full, size = M.fieldButton, description = "Add task", onClick = { submit() })
+                IconBadge(Icons.Add, filled = task.title.isNotBlank() && !task.full, size = M.fieldButton, description = "Add task", onClick = { task.submit() })
             }
         }
-        // A plain task on the open list needs no explaining; one for later always says its day.
-        if (understood != null || full || title.isNotBlank() && day > today.plusDays(1)) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp).heightIn(min = if (M.desktop) 28.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (full) "${dayName(plan.day, today)} is full, with ${state.settings.dailyCap} tasks." else plan.describe(today),
-                    style = Type.label, color = if (full) P.textSecondary else P.text, modifier = Modifier.weight(1f),
-                )
-                if (understood != null) Text(
-                    if (asTyped) "Use the date" else "Keep as typed", style = Type.label, color = P.textSecondary,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { asTyped = !asTyped }.padding(horizontal = 10.dp, vertical = if (M.desktop) 5.dp else 12.dp),
-                )
-            }
-        } else Text(
-            added ?: hint ?: "Try \u201CGym tomorrow 6pm\u201D or \u201CRead every day\u201D.",
-            style = Type.small, color = if (added != null) P.textSecondary else P.textTertiary,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        TaskPlan(task) { AddHint("Try \u201CGym tomorrow 6pm\u201D or \u201CRead every day\u201D.", strong = false) }
+    }
+}
+
+/** A task being typed. A day or time typed along with it is understood, and shown before it counts. [day] is the open list's. */
+private class NewTask(private val latest: () -> AppState, private val day: () -> LocalDate, private val onAdded: (Plan) -> Unit) {
+    var title by mutableStateOf("")
+    var weight by mutableStateOf(Weight.MEDIUM)
+    /** The user wants the line as it is, whatever it may seem to say. */
+    var asTyped by mutableStateOf(false)
+    /** Said for a moment when a task went to another list than the open one. */
+    var added by mutableStateOf<String?>(null)
+
+    val today: LocalDate get() = TaskStore.today()
+    val cap get() = latest().settings.dailyCap
+    val understood get() = if (title.isBlank()) null else readPlan(title, day())
+    val plan get() = understood?.takeUnless { asTyped } ?: Plan(title.trim(), day())
+    val full get() = title.isNotBlank() && latest().tasksOn(plan.day).size >= cap
+    /** A plain task on the open list needs no explaining; one for later always says its day. */
+    val explained get() = understood != null || full || title.isNotBlank() && day() > today.plusDays(1)
+
+    fun submit() {
+        val now = plan
+        if (!TaskStore.add(now.title, weight, now.day, now.time, now.days)) return
+        added = if (now.day == day()) null else "Added for ${dayName(now.day, today).replaceFirstChar { if (now.day <= today.plusDays(1)) it.lowercase() else "$it" }}."
+        title = ""
+        weight = Weight.MEDIUM
+        asTyped = false
+        onAdded(now)
+    }
+}
+
+@Composable
+private fun rememberNewTask(day: LocalDate, onAdded: () -> Unit): NewTask {
+    val state = TaskStore.state.collectAsState()
+    val notifications = rememberUpdatedState(rememberNotifications())
+    val currentDay = rememberUpdatedState(day)
+    val then = rememberUpdatedState(onAdded)
+    val task = remember {
+        NewTask({ state.value }, { currentDay.value }) { plan ->
+            if (plan.time >= 0 && !notifications.value.allowed) notifications.value.ask()
+            then.value()
+        }
+    }
+    LaunchedEffect(task.added) {
+        delay(5_000)
+        task.added = null
+    }
+    return task
+}
+
+@Composable
+private fun TitleField(task: NewTask, placeholder: String, modifier: Modifier, onDone: () -> Unit) = BasicTextField(
+    value = task.title,
+    onValueChange = {
+        task.title = it.take(120)
+        if (it.isBlank()) task.asTyped = false
+    },
+    singleLine = true,
+    textStyle = Type.body.copy(color = P.text),
+    cursorBrush = SolidColor(P.text),
+    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+    keyboardActions = KeyboardActions(onDone = { onDone() }),
+    modifier = modifier.padding(horizontal = 12.dp),
+    decorationBox = { field ->
+        Box {
+            if (task.title.isEmpty()) Text(placeholder, style = Type.body, color = P.textSecondary)
+            field()
+        }
+    },
+)
+
+/** What the line will become, where that needs saying, or else what [otherwise] says. */
+@Composable
+private fun TaskPlan(task: NewTask, otherwise: @Composable () -> Unit) {
+    if (!task.explained) return otherwise()
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp).heightIn(min = if (M.desktop) 28.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (task.full) "${dayName(task.plan.day, task.today)} is full, with ${task.cap} tasks." else task.plan.describe(task.today),
+            style = Type.label, color = if (task.full) P.textSecondary else P.text, modifier = Modifier.weight(1f),
+        )
+        if (task.understood != null) Text(
+            if (task.asTyped) "Use the date" else "Keep as typed", style = Type.label, color = P.textSecondary,
+            modifier = Modifier.clip(RoundedCornerShape(50)).clickable { task.asTyped = !task.asTyped }.padding(horizontal = 10.dp, vertical = if (M.desktop) 5.dp else 12.dp),
         )
     }
 }
+
+@Composable
+private fun AddHint(text: String, strong: Boolean) = Text(
+    text, style = Type.small, color = if (strong) P.textSecondary else P.textTertiary,
+    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+)

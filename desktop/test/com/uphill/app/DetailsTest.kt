@@ -11,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.captureToImage
@@ -135,6 +136,8 @@ class DetailsTest {
         val navigator = Navigator()
         show(360, 900, phone = true, navigator)
         val field = rule.onNode(hasSetTextAction())
+        fun openField() { rule.onNodeWithText("Add a task").performClick(); rule.waitForIdle(); field.assertIsFocused() }
+        openField()
         field.performTextInput("gym tomorrow 6pm")
         rule.onNodeWithText("Tomorrow \u00B7 6:00 PM").assertExists(); save("quick-phone")
         field.performImeAction(); rule.waitForIdle()
@@ -155,18 +158,54 @@ class DetailsTest {
         assertEquals(LIST_LATER, navigator.list)
         assertEquals("what repeats is not listed day by day", listOf("Dentist", "Pay rent"), TaskStore.state.value.later(today.plusDays(1)).map { it.title })
         rule.onNodeWithText("Bring the card").assertExists()
-        rule.onNode(hasSetTextAction()).performTextInput("Call home"); save("later-phone")
+        openField(); field.performTextInput("Call home"); save("later-phone")
         rule.onNode(hasSetTextAction()).performImeAction(); rule.waitForIdle()
         assertEquals("${today.plusDays(2)}", task("Call home").date)
 
         TaskStore.setDailyCap(3); rule.onNodeWithText("Tomorrow").performClick(); rule.waitForIdle() // Gym and Read
-        rule.onNode(hasSetTextAction()).performTextInput("One"); rule.onNode(hasSetTextAction()).performImeAction(); rule.waitForIdle()
+        openField(); field.performTextInput("One"); rule.onNode(hasSetTextAction()).performImeAction(); rule.waitForIdle()
         rule.onNodeWithText("Tomorrow's hill is full.").assertExists()
         rule.onNodeWithText("Later").performClick(); rule.waitForIdle()
-        rule.onNode(hasSetTextAction()).performTextInput("Two tomorrow"); rule.waitForIdle()
+        openField(); field.performTextInput("Two tomorrow"); rule.waitForIdle()
         rule.onNodeWithText("Tomorrow is full, with 3 tasks.").assertExists()
         rule.onNode(hasSetTextAction()).performImeAction(); rule.waitForIdle()
         assertTrue(TaskStore.state.value.tasks.none { it.title == "Two" })
+    }
+
+    @Test fun addButtonAndWeights() {
+        open()
+        val navigator = Navigator()
+        show(360, 900, phone = true, navigator)
+        val field = rule.onNode(hasSetTextAction())
+        save("add-closed")
+        field.assertDoesNotExist()
+        rule.onNodeWithText("Add a task").performClick(); rule.waitForIdle()
+        field.assertIsFocused()
+        field.performTextInput("Buy milk")
+        rule.onNodeWithText("Heavy").performClick(); save("add-open")
+        rule.onNodeWithText("Add").performClick(); rule.waitForIdle()
+        assertEquals(Weight.HEAVY, task("Buy milk").weight)
+        field.assertIsFocused() // ready for the next one, which starts at Medium again
+        field.performTextInput("Read"); field.performImeAction(); rule.waitForIdle()
+        assertEquals(Weight.MEDIUM, task("Read").weight)
+        field.assertIsFocused()
+        rule.onNodeWithText("Close").performClick(); rule.waitForIdle()
+        field.assertDoesNotExist()
+
+        // A menu or a shortcut goes straight to the field, from any tab.
+        navigator.tab = 1; rule.waitForIdle()
+        navigator.newTask(); rule.waitForIdle()
+        rule.waitUntil(3_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
+        field.performImeAction(); rule.waitForIdle()
+        rule.onNodeWithText("Add a task").assertExists()
+
+        // Full, and then not: the field does not come back by itself.
+        TaskStore.setDailyCap(3); rule.waitForIdle()
+        rule.onNodeWithText("Add a task").performClick(); rule.waitForIdle()
+        listOf("Three").forEach { field.performTextInput(it); field.performImeAction(); rule.waitForIdle() }
+        rule.onNodeWithText("Today's hill is full. Finish these first.").assertExists()
+        TaskStore.delete(task("Three").id); rule.waitForIdle()
+        field.assertDoesNotExist()
     }
 
     /** To look at: heavier is bolder, and what is done is not. */

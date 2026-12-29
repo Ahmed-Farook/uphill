@@ -34,7 +34,7 @@ import com.uphill.app.platform.IS_MAC
 import com.uphill.app.platform.MacDesktop
 import com.uphill.app.platform.QUICK_KEYS
 import com.uphill.app.platform.WindowsDesktop
-import com.uphill.app.ui.AddTask
+import com.uphill.app.ui.AddTaskBar
 import com.uphill.app.ui.Group
 import com.uphill.app.ui.P
 import com.uphill.app.ui.SectionTitle
@@ -104,7 +104,7 @@ fun QuickAddWindow(state: AppState, onClose: () -> Unit) {
                         .border(1.dp, P.surfaceStrong, RoundedCornerShape(20.dp)).padding(top = 16.dp, bottom = 10.dp),
                 ) {
                     SectionTitle("New task", "${state.tasksOn(TaskStore.today()).size} of ${state.settings.dailyCap} today")
-                    AddTask(focus, onAdded = onClose)
+                    AddTaskBar(focus, onAdded = onClose)
                 }
             }
         }
