@@ -39,7 +39,13 @@
       <div class="app">
         <div class="app-head"><h2>Today</h2><span id="room">3 of 5</span></div>
         <ul id="tasks"></ul>
-        <form id="add"><label class="hidden" for="title">Add a task</label><input id="title" maxlength="60" placeholder="Add a task" autocomplete="off"><button type="button" id="weight" aria-label="Weight: Medium">Medium</button><button class="plus" aria-label="Add the task">+</button></form>
+        <div class="adding">
+          <button class="button quiet" id="open"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg>Add a task</button>
+          <form id="add" hidden>
+            <div class="line"><label class="hidden" for="title">Task</label><input id="title" maxlength="60" placeholder="Type a task here" autocomplete="off" enterkeyhint="done"><button id="do">Close</button></div>
+            <div class="weights" role="group" aria-label="Weight"><button type="button">Light</button><button type="button">Medium</button><button type="button">Heavy</button></div>
+          </form>
+        </div>
       </div>
     </section>
 

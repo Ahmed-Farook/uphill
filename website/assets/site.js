@@ -47,15 +47,26 @@ function list() {
   }));
   $('room').textContent = `${tasks.length} of ${ROOM}`;
   const full = tasks.length >= ROOM;
-  $('title').disabled = full; $('title').placeholder = full ? 'Five is plenty for one day' : 'Add a task';
+  if (full) typing(false);
+  $('open').disabled = full; $('open').lastChild.textContent = full ? 'Five is plenty for one day' : 'Add a task';
 }
+
+// One button first. Pressing it brings the field, ready to type in, with the three weights in sight.
+const weights = [...document.querySelectorAll('.weights button')];
 let weight = 1;
-$('weight').onclick = () => { weight = (weight + 1) % 3; $('weight').textContent = WEIGHTS[weight]; $('weight').setAttribute('aria-label', 'Weight: ' + WEIGHTS[weight]); };
+const weigh = w => { weight = w; weights.forEach((b, i) => b.setAttribute('aria-pressed', i === w)); };
+const label = () => { const text = !!$('title').value.trim(); $('do').textContent = text ? 'Add' : 'Close'; $('do').classList.toggle('ready', text); };
+const typing = on => { $('open').hidden = on; $('add').hidden = !on; $('title').value = ''; weigh(1); label(); };
+const close = () => { typing(false); $('open').focus(); };
+weights.forEach((b, i) => { b.onclick = () => { weigh(i); $('title').focus(); }; });
+$('open').onclick = () => { typing(true); $('title').focus(); };
+$('title').oninput = label;
+$('add').onkeydown = e => { if (e.key === 'Escape') close(); };
 $('add').onsubmit = e => {
   e.preventDefault();
   const title = $('title').value.trim();
-  if (!title || tasks.length >= ROOM) return $('title').focus();
-  tasks.push({ title, weight, done: false }); $('title').value = ''; list(); show();
+  if (!title) return close();
+  tasks.push({ title, weight, done: false }); typing(true); $('title').focus(); list(); show();
 };
 
 const now = new Date(); $('hour').value = Math.round((now.getHours() + now.getMinutes() / 60) * 4) / 4;

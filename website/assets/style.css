@@ -58,12 +58,23 @@ canvas { width: 100%; height: 100%; }
 #tasks input:checked { background: var(--glow); border-color: var(--glow); }
 #tasks input:checked::after { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid #1a0c04; border-width: 0 2.5px 2.5px 0; rotate: 45deg; }
 #tasks input:checked + span { text-decoration: line-through; color: var(--soft); }
-#add { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px; background: var(--raise); border-radius: 14px; }
-#title { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 0; background: none; border-radius: 10px; }
+.adding { margin-top: 8px; }
+#open { width: 100%; gap: 8px; }
+#open[hidden], #add[hidden] { display: none; }
+#open:disabled { background: var(--raise); color: var(--soft); cursor: default; transform: none; }
+#open:disabled svg { display: none; }
+.line { display: flex; align-items: center; gap: 6px; padding: 5px; background: var(--raise); border-radius: 14px; }
+.line:focus-within { outline: 2px solid var(--glow); }
+#title { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 0; background: none; outline: none; }
 #title::placeholder { color: var(--soft); opacity: 1; }
-#weight { height: 44px; padding: 0 16px; border-radius: 10px; background: var(--rule); font-size: 16px; font-weight: 600; }
-.plus { width: 44px; height: 44px; border-radius: 10px; font-size: 26px; line-height: 1; }
-#weight:hover, .plus:hover { background: var(--glow); color: #1a0c04; }
+#do, .weights button { min-height: 44px; padding: 0 16px; border-radius: 10px; font-size: 16px; font-weight: 600; transition: background .15s; }
+#do { color: var(--soft); }
+#do.ready { background: var(--glow); color: #1a0c04; }
+.weights { display: flex; gap: 8px; margin-top: 8px; }
+.weights button { flex: 1; background: var(--raise); }
+#do:hover, .weights button:hover { background: var(--rule); }
+#do.ready:hover, .weights [aria-pressed=true] { background: var(--ink); color: var(--ground); }
+@media (min-width: 861px) { .adding { min-height: 106px; } } /* the page stays put when the field opens */
 
 .control { width: 100%; max-width: 560px; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 10px; font-weight: 600; }
 output { font-size: 34px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
