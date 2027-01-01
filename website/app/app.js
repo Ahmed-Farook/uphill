@@ -545,12 +545,13 @@ async function restore(e) {
 // ---------------------------------------------------------------- drawing
 
 const start = sceneOf(store.state), scene = climb($('climb'), start), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const title = document.title;
 function show(s) {
   const f = sceneOf(s), today = store.today(), going = streak(s, today), full = f.total && f.done === f.total;
   scene.set(f);
   patch($('score'), [h('div', null, f.total && !full ? [h('b', null, `${Math.round(f.progress * 100)}%`), h('span', null, 'of the way up')] : h('b', { class: 'words' }, full ? 'Summit reached' : 'Resting in the valley'), going > 0 && h('small', null, `${going}-day streak`)),
     f.total > 0 && h('ul', { 'aria-hidden': 'true' }, listOn(s, today).sort((a, b) => b.done - a.done).map(t => h('li', { style: `flex:${t.weight}` }, h('i', { style: `width:${share(t) * 100}%` }))))].filter(Boolean));
-  document.title = s.focus ? `${clockText(left(s.focus, Date.now()))} Uphill` : s.ended ? 'Time\u2019s up! Uphill' : 'Uphill';
+  document.title = s.focus ? `${clockText(left(s.focus, Date.now()))} Uphill` : s.ended ? 'Time\u2019s up! Uphill' : title;
 }
 function render() {
   if (held) return;

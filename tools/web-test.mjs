@@ -294,9 +294,9 @@ test('signing in', async () => {
   } finally { globalThis.fetch = real; }
 });
 
-test('the headers allow the one script inside the page, and no other', () => {
+test('the headers allow the one script inside the page, and no other', () => { // ld+json is data for search engines, which browsers never run
   const file = name => readFileSync(new URL('../website/' + name, import.meta.url), 'utf8'), rules = JSON.parse(file('vercel.json')).headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
-  const inside = ['index.html', 'app/index.html', 'privacy/index.html', 'terms/index.html'].flatMap(f => [...file(f).matchAll(/<script(?![^>]*src=)[^>]*>([^]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`));
+  const inside = ['index.html', 'app/index.html', 'privacy/index.html', 'terms/index.html'].flatMap(f => [...file(f).matchAll(/<script(?![^>]*(?:src=|ld\+json))[^>]*>([^]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`));
   assert.deepEqual(rules.match(/'sha256-[^']+'/g), inside); assert(!/script-src[^;]*unsafe/.test(rules));
 });
 

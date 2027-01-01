@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Uphill: the to-do list you climb</title>
+<title>Uphill: free to-do app with a live wallpaper</title>
 <meta name="description" content="A free to-do app for Android, Windows, Mac and any browser. Every task you finish pushes a boulder uphill, in the app and on your live wallpaper.">
-<meta property="og:title" content="Uphill: the to-do list you climb">
+<meta property="og:title" content="Uphill: free to-do app with a live wallpaper">
 <meta property="og:description" content="Every task you finish pushes a boulder uphill, in the app and on your live wallpaper. Free for Android, Windows, Mac and any browser.">
 <meta property="og:image" content="https://raw.githubusercontent.com/Ahmed-Farook/uphill/main/website/assets/share.jpg">
+<link rel="canonical" href="https://getuphill.vercel.app/">
+<meta property="og:url" content="https://getuphill.vercel.app/">
+<meta property="og:site_name" content="Uphill">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1e0e05">
 <meta name="google-site-verification" content="Ppor_QdZBvAcDs-bdC56W599JNMbRf3j1zOwwXf_GoY">
@@ -16,6 +19,42 @@
 <link rel="preload" href="/assets/font.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/style.css">
 <script type="module" src="/assets/site.js"></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://getuphill.vercel.app/#website",
+   "name": "Uphill",
+   "alternateName": [
+    "Uphill to-do app",
+    "getuphill.vercel.app"
+   ],
+   "url": "https://getuphill.vercel.app/"
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://getuphill.vercel.app/#app",
+   "name": "Uphill",
+   "alternateName": "Uphill to-do app",
+   "url": "https://getuphill.vercel.app/",
+   "description": "A free to-do app where every finished task pushes a boulder uphill, in the app and on your live wallpaper.",
+   "applicationCategory": "ProductivityApplication",
+   "operatingSystem": "Android 8 or later, Windows 10 or 11, macOS, any web browser",
+   "image": "https://getuphill.vercel.app/assets/share.jpg",
+   "screenshot": "https://getuphill.vercel.app/assets/mac.webp",
+   "downloadUrl": "https://getuphill.vercel.app/#download",
+   "sameAs": "https://github.com/Ahmed-Farook/uphill",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   }
+  }
+ ]
+}
+</script>
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
@@ -59,7 +98,7 @@
     </section>
 
     <section data-scene="focus">
-      <h2>Focus on one task at a time</h2>
+      <h2>A focus timer for one task at a time</h2>
       <p class="lead">Pick a task and a length, up to three hours. The climber keeps pushing while the timer runs, and Uphill asks if you finished when it ends. On Android it can also block apps that distract you.</p>
       <div class="timer">
         <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92"/><circle id="ring" cx="100" cy="100" r="92" pathLength="1"/></svg>
@@ -82,7 +121,7 @@
 </div>
 
 <section class="wall wrap" id="wallpaper">
-  <h2>It lives on your wallpaper</h2>
+  <h2>A live wallpaper that climbs with your tasks</h2>
   <p class="lead">Choose from seven scenes: mountain, snow, desert, forest, ocean, city or autumn. Keep one steady light, or let it follow the time of day.</p>
   <div class="shots">
     <img class="mac" src="/assets/mac.webp" width="1344" height="896" loading="lazy" alt="Uphill on a Mac at night: the climb above a city on the left, today's events and tasks on the right">
@@ -126,6 +165,9 @@
   <h2>Questions</h2>
   <div>
     <details open><summary>Why does my computer or phone warn me?</summary><p>Windows and Apple show a warning for apps that aren't signed with a paid developer certificate, and Uphill isn't yet. Android asks about any app from outside the Play Store. The <a href="https://github.com/Ahmed-Farook/uphill">code is public</a>, so anyone can check what it does.</p></details>
+    <details><summary>Is Uphill free?</summary><p>Yes. Uphill is a free to-do app with no ads, and you don't need an account.</p></details>
+    <details><summary>How does a to-do list change my wallpaper?</summary><p>Uphill draws a live wallpaper of a climber and a boulder. Each time you finish a task, the boulder moves further up the hill, and at midnight the climb starts again. The live wallpaper works on Android, Mac and Windows.</p></details>
+    <details><summary>Can it block apps while I focus?</summary><p>Yes, on Android. You choose the apps that distract you, and Uphill blocks them during a focus session.</p></details>
     <details><summary>Does it work on an iPhone?</summary><p>Yes, in the browser. <a href="/app/">Open Uphill</a> in Safari, press Share, then Add to Home Screen. It opens like an app from then on, also without internet. There is nothing in the App Store yet.</p></details>
     <details><summary>Where are my tasks kept?</summary><p>On your device. If you turn on syncing, a copy goes to a hidden folder in your own Google Drive, so your phone, computer and browser show the same list. Uphill never has a copy itself. The <a href="/privacy/">privacy page</a> has the details.</p></details>
     <details><summary>Can it show my Google Calendar?</summary><p>Yes. Connect it in Settings, and today's and tomorrow's events appear above your tasks. Uphill can only read them, and they stay on your device.</p></details>
