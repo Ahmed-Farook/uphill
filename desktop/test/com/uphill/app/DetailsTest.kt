@@ -248,7 +248,11 @@ class DetailsTest {
         rule.onNodeWithText("Start focus").performClick(); rule.waitForIdle()
         assertEquals(1, navigator.tab); rule.onNodeWithText("Work on").assertExists()
         rule.runOnIdle { navigator.edit(task("Finish the slides").id) }; rule.waitForIdle()
-        rule.onNodeWithText("Delete").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Delete").performClick(); rule.waitForIdle()
+        assertTrue("asks first", TaskStore.state.value.tasks.any { it.title == "Finish the slides" })
+        save("page-delete")
+        rule.onNodeWithText("Delete?").performClick(); rule.waitForIdle()
+        assertTrue(TaskStore.state.value.tasks.none { it.title == "Finish the slides" })
         assertEquals(null, navigator.opened)
     }
 

@@ -154,9 +154,9 @@ fun HomeScreen(
             ScreenHeader("Today", if (target.total == 0) "Nothing planned yet" else if (open == 0) "All done" else if (open == 1) "1 task left" else "$open tasks left") { settings() }
         }
         if (showScene) item {
-            HeroCard {
-                SceneView(state, Modifier.fillMaxWidth().aspectRatio(1.5f))
-                Climb(state, Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
+            Column {
+                SceneView(state, Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(topStart = CARD_CORNER, topEnd = CARD_CORNER)).meltInto(P.bg))
+                Climb(state, Modifier.padding(horizontal = 24.dp))
             }
         }
 
@@ -336,16 +336,16 @@ internal fun TaskOptions(task: Task, days: Int, list: Int, canMove: Boolean, nam
             if (days != Repeat.EVERY_DAY) PillButton("Every day", primary = false) { TaskStore.setRepeat(task.id, Repeat.EVERY_DAY) }
             if (days != 0) {
                 if (!task.done) PillButton(when (list) { LIST_TODAY -> "Skip today"; LIST_TOMORROW -> "Skip tomorrow"; else -> "Skip this day" }, primary = false) { TaskStore.delete(task.id) }
-                PillButton("Stop repeating", primary = false) { TaskStore.stopRepeat(task.id) }
+                DangerButton("Stop repeating") { TaskStore.stopRepeat(task.id) }
             } else {
                 if (!task.done && canMove) PillButton(if (planned) "Move to today" else "Move to tomorrow", primary = false, onClick = onMove)
-                PillButton("Delete", primary = false) { TaskStore.delete(task.id) }
+                if (inList) DangerButton("Delete") { TaskStore.delete(task.id) }
             }
         }
     }
 }
 
-/** How far up the hill today is: in words, and a segment for each task. It goes below the scene, on the dark card. */
+/** How far up the hill today is: in words, and a segment for each task. It goes below the scene, on the page. */
 @Composable
 fun Climb(state: AppState, modifier: Modifier = Modifier) {
     val target = SceneModel.target(state)
@@ -353,12 +353,12 @@ fun Climb(state: AppState, modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val climbing = target.total > 0 && target.done < target.total
             if (climbing) {
-                Text("${(target.progress * 100).roundToInt()}%", style = Type.display.copy(fontWeight = FontWeight.Light, fontFeatureSettings = "tnum"), color = P.onHero, modifier = Modifier.alignByBaseline())
-                Text("of the way up", style = Type.label.copy(fontWeight = FontWeight.Normal), color = P.heroSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).weight(1f).alignByBaseline())
+                Text("${(target.progress * 100).roundToInt()}%", style = Type.display.copy(fontWeight = FontWeight.Light, fontFeatureSettings = "tnum"), color = P.text, modifier = Modifier.alignByBaseline())
+                Text("of the way up", style = Type.label.copy(fontWeight = FontWeight.Normal), color = P.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).weight(1f).alignByBaseline())
             } else {
-                Text(if (target.total == 0) "Resting in the valley" else "Summit reached", style = Type.title.copy(fontWeight = FontWeight.Medium), color = P.onHero, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 6.dp).alignByBaseline())
+                Text(if (target.total == 0) "Resting in the valley" else "Summit reached", style = Type.title.copy(fontWeight = FontWeight.Medium), color = P.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 6.dp).alignByBaseline())
             }
-            if (target.streak > 0) Text("${target.streak}-day streak", style = Type.label.copy(fontWeight = FontWeight.Normal), color = P.heroSoft, maxLines = 1, modifier = Modifier.padding(start = 8.dp).alignByBaseline())
+            if (target.streak > 0) Text("${target.streak}-day streak", style = Type.label.copy(fontWeight = FontWeight.Normal), color = P.textSecondary, maxLines = 1, modifier = Modifier.padding(start = 8.dp).alignByBaseline())
         }
         val tasks = state.tasksOn(TaskStore.today())
         if (tasks.isNotEmpty()) ProgressSegments(tasks, Modifier.padding(top = 10.dp))
@@ -370,7 +370,7 @@ fun Climb(state: AppState, modifier: Modifier = Modifier) {
 private fun ProgressSegments(tasks: List<Task>, modifier: Modifier) {
     Row(modifier.fillMaxWidth().height(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         tasks.sortedByDescending { it.done }.forEach { t ->
-            Box(Modifier.weight(t.weight.units.toFloat()).height(5.dp).clip(CircleShape).background(P.heroTrack)) {
+            Box(Modifier.weight(t.weight.units.toFloat()).height(5.dp).clip(CircleShape).background(P.track)) {
                 Box(Modifier.fillMaxWidth(animateFloatAsState(t.share, tween(350)).value).height(5.dp).clip(CircleShape).background(P.accent))
             }
         }

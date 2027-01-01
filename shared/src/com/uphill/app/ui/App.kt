@@ -202,9 +202,9 @@ fun App(
             val pane = (maxWidth * 0.6f).coerceIn(460.dp, 860.dp)
             Row(Modifier.fillMaxSize()) {
                 // A Mac's window buttons are above the scene: on its round corner they would look misplaced.
-                Column(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp, top = maxOf(12.dp, topInset), bottom = 12.dp).clip(RoundedCornerShape(CARD_CORNER)).background(P.hero)) {
-                    SceneView(state, Modifier.weight(1f).fillMaxWidth())
-                    On(Ground.HERO) { Climb(state, Modifier.padding(horizontal = 24.dp, vertical = 18.dp)) }
+                Column(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp, top = maxOf(12.dp, topInset), bottom = 12.dp)) {
+                    SceneView(state, Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = CARD_CORNER, topEnd = CARD_CORNER)).meltInto(P.bg))
+                    Climb(state, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
                 }
                 Column(Modifier.width(pane).fillMaxHeight().padding(horizontal = 12.dp)) {
                     TopTabs(navigator)

@@ -100,7 +100,7 @@ fun PomodoroScreen(
             val clock = clockText(focus.left(now))
             ScreenHeader(if (focus.isBreak) "Break" else "Focus", if (focus.isBreak) "The boulder can wait" else focusName(state, focus)) { settings() }
             HeroCard {
-                if (showScene) SceneView(state, Modifier.fillMaxWidth().aspectRatio(1.35f))
+                if (showScene) SceneView(state, Modifier.fillMaxWidth().aspectRatio(1.35f).meltInto(P.hero))
                 Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = if (showScene) 8.dp else 20.dp, bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         clock,

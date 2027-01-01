@@ -1,9 +1,6 @@
-A new look for the whole app.
-- Home: tap the circle to finish a task. Tap its name to open it on its own page.
-- Tap Add at the bottom, from any tab. The keyboard should open by itself.
-- Hold a task and drag it to move it.
-- Focus: pick a length, start, pause and end a session. Sound, break and Block apps are below.
-- Climbs: look at other weeks and months, and tap a day.
-- Settings is now the round button at the top right. Tap a row to open it.
-- Try it in light and dark.
-- From the widget, add a task and edit one.
+The hill now melts into the page, and Delete is easier to find.
+- Home: the brown bar under the hill is gone. Look at it in light and dark.
+- Finish a task and check the percentage and the line below the hill.
+- Tap a task's name. Delete is now the red bin at the top, and asks once more.
+- On a repeating task, Stop repeating is red too.
+- Start a focus session and look at the timer card.

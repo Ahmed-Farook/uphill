@@ -1,5 +1,9 @@
 package com.uphill.app.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.AnimatedVisibility
@@ -120,7 +124,13 @@ data class Palette(
     /** The accent where it has to be read. */
     val accentText: Color,
     val dark: Boolean,
-)
+    /** For what can't be taken back. */
+    val danger: Color = if (dark) Color(0xFFFFB4A6) else Color(0xFFB3261E),
+    val dangerSoft: Color = if (dark) Color(0xFF552019) else Color(0xFFFBDDD6),
+) {
+    /** The part of a progress bar still to go, on the page. */
+    val track get() = lerp(bg, textSecondary, 0.2f)
+}
 
 private val Light = Palette(
     bg = Color(0xFFF2E6D8), surface = Color(0xFFFFFBF5), surfaceStrong = Color(0xFFF2E6D8),
@@ -265,6 +275,7 @@ private fun line(name: String, d: String): ImageVector =
     ).build()
 
 object Icons {
+    val Bin = line("bin", "M4.8,6.8h14.4M9.3,6.6V5a1.2,1.2 0 0,1 1.2,-1.2h3a1.2,1.2 0 0,1 1.2,1.2v1.6M6.6,7l0.7,11.6a1.6,1.6 0 0,0 1.6,1.5h6.2a1.6,1.6 0 0,0 1.6,-1.5L17.4,7M10.3,10.8v5.4M13.7,10.8v5.4")
     val Home = icon("home", "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z")
     val Timer = icon(
         "timer",
@@ -496,6 +507,30 @@ fun PillButton(label: String, primary: Boolean, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = if (M.desktop) 7.dp else 10.dp),
     )
+}
+
+/** Like [PillButton], for deleting: red, so it is found at a glance. */
+@Composable
+fun DangerButton(label: String, onClick: () -> Unit) = Row(
+    Modifier.clip(CircleShape).background(P.dangerSoft).clickable(role = Role.Button, onClick = onClick)
+        .padding(start = 12.dp, end = 16.dp, top = if (M.desktop) 7.dp else 10.dp, bottom = if (M.desktop) 7.dp else 10.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    Icon(Icons.Bin, null, tint = P.danger, modifier = Modifier.size(17.dp))
+    Text(label, style = Type.label.copy(fontWeight = FontWeight.SemiBold), color = P.danger, maxLines = 1)
+}
+
+/** The foot of a picture turns into [color], what it lies on. Later in light colors, where it would look like fog. */
+@Composable
+fun Modifier.meltInto(color: Color): Modifier {
+    val from = if (color.luminance() > 0.5f) 0.8f else 0.66f
+    return drawWithContent {
+        drawContent()
+        // In small steps and slow at both ends, so that no line shows where it begins.
+        val stops = (0..10).map { i -> val t = i / 10f; from + (1 - from) * t to color.copy(alpha = t * t * (3 - 2 * t)) }
+        drawRect(Brush.verticalGradient(*stops.toTypedArray()))
+        drawRect(color, Offset(0f, size.height - 1f), Size(size.width, 2f))
+    }
 }
 
 /** A few choices side by side, each a pill; longer words get more of the room. */
