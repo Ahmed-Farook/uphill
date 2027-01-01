@@ -201,8 +201,8 @@ fun App(
             // The tasks are what gets used, so they take the larger share.
             val pane = (maxWidth * 0.6f).coerceIn(460.dp, 860.dp)
             Row(Modifier.fillMaxSize()) {
-                // The window's buttons sit over the scene, so nothing here has to make room for a title bar.
-                Column(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp, top = 12.dp, bottom = 12.dp).clip(RoundedCornerShape(CARD_CORNER)).background(P.hero)) {
+                // A Mac's window buttons are above the scene: on its round corner they would look misplaced.
+                Column(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp, top = maxOf(12.dp, topInset), bottom = 12.dp).clip(RoundedCornerShape(CARD_CORNER)).background(P.hero)) {
                     SceneView(state, Modifier.weight(1f).fillMaxWidth())
                     On(Ground.HERO) { Climb(state, Modifier.padding(horizontal = 24.dp, vertical = 18.dp)) }
                 }

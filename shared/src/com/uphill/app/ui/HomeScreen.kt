@@ -484,12 +484,12 @@ internal fun BoxScope.AddSheet(day: LocalDate, onClose: () -> Unit) {
         val corners = if (M.desktop) RoundedCornerShape(CARD_CORNER) else RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
         Column(
             Modifier.align(if (M.desktop) Alignment.Center else Alignment.BottomCenter).padding(if (M.desktop) 20.dp else 0.dp).widthIn(max = if (M.desktop) 480.dp else 640.dp).fillMaxWidth()
-                .clip(corners).background(P.surface).clickable(remember { MutableInteractionSource() }, null) { }.navigationBarsPadding().padding(start = 20.dp, end = 14.dp, top = 20.dp, bottom = 18.dp),
+                .clip(corners).background(P.surface).onPreviewKeyEvent { e -> (e.key == Key.Escape).also { if (it && e.type == KeyEventType.KeyDown) onClose() } }.clickable(remember { MutableInteractionSource() }, null) { }.navigationBarsPadding().padding(start = 20.dp, end = 14.dp, top = 20.dp, bottom = 18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TitleField(
                     task, "Type a task here",
-                    Modifier.weight(1f).focusRequester(focus).onPreviewKeyEvent { e -> (e.key == Key.Escape).also { if (it && e.type == KeyEventType.KeyDown) onClose() } },
+                    Modifier.weight(1f).focusRequester(focus),
                     Type.title.copy(fontWeight = FontWeight.Normal),
                 ) { if (task.title.isBlank()) onClose() else take() }
                 val ready = task.title.isNotBlank() && !task.full

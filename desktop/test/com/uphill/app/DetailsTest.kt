@@ -1,5 +1,8 @@
 package com.uphill.app
 
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.input.key.Key
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -196,6 +199,9 @@ class DetailsTest {
         assertEquals(Weight.MEDIUM, task("Read").weight)
         field.assertIsFocused()
         rule.onNodeWithText("Close").performClick(); rule.waitForIdle()
+        field.assertDoesNotExist()
+        rule.onNodeWithText("Add").performClick(); rule.waitForIdle()
+        field.performKeyInput { pressKey(Key.Escape) }; rule.waitForIdle()
         field.assertDoesNotExist()
 
         // From another tab it adds to today and stays there; a menu or a shortcut goes to Home.
