@@ -65,7 +65,9 @@ class FocusTest {
             }
         }
     }
-    private fun play(place: Int) = tap(rule.onAllNodesWithContentDescription("Focus on this task")[place].performScrollTo())
+    private fun play(place: Int) { settle(); press(rule.onAllNodesWithContentDescription("Focus on this task")[place].performScrollTo()); settle() }
+    /** Scrolled only just into view, a button may still be behind a phone's floating bar, where a click would miss it. */
+    private fun press(node: SemanticsNodeInteraction) = node.performSemanticsAction(SemanticsActions.OnClick)
     private fun tab(name: String) = tap(rule.onNodeWithText(name))
     private fun tap(node: SemanticsNodeInteraction) { settle(); node.performClick(); settle() }
     /** The hill never rests during a session, so waiting for the screen to would take forever: its clock is moved by hand. */
@@ -272,8 +274,7 @@ class FocusTest {
         rule.onNodeWithContentDescription("Number of minutes").performTextReplacement("90"); rule.waitForIdle()
         assertEquals(90, TaskStore.state.value.settings.focusMinutes)
         rule.onNodeWithText("1:30:00").assertExists()
-        rule.onNodeWithText("Sound").performScrollTo().performClick(); rule.waitForIdle()
-        // Scrolled only just into view, they are behind the floating bar.
+        press(rule.onNodeWithText("Sound").performScrollTo()); rule.waitForIdle()
         rule.onNodeWithText("Bowl").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertEquals(Tone.BOWL, TaskStore.state.value.settings.focusTone)
         rule.onNodeWithText("Bowl, 3 seconds").assertExists(); rule.onNodeWithText("Break").performScrollTo()
