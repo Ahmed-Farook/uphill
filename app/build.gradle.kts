@@ -30,6 +30,8 @@ android {
         val googleId = providers.gradleProperty("googleClientId").orElse(providers.environmentVariable("UPHILL_GOOGLE_ID")).getOrElse("")
         buildConfigField("boolean", "SYNC", "${googleId.isNotEmpty()}")
         buildConfigField("String", "TEST_NOTES", "\"\"")
+        // Blocking apps while focusing: in Uphill Test only for now, see src/preview/AndroidManifest.xml.
+        buildConfigField("boolean", "BLOCKING", "false")
         manifestPlaceholders["openFeed"] = feed.startsWith("http:") || google.startsWith("http:")
     }
 
@@ -47,6 +49,7 @@ android {
             matchingFallbacks += "release"
             applicationIdSuffix = ".test"
             versionNameSuffix = ".$testBuild"
+            buildConfigField("boolean", "BLOCKING", "true")
             if (!providers.gradleProperty("updateFeed").isPresent) {
                 buildConfigField("String", "UPDATE_FEED", "\"https://github.com/Ahmed-Farook/uphill/releases/download/test/test.json\"")
             }

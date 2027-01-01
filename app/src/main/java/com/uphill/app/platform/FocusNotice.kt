@@ -139,6 +139,13 @@ object FocusNotice {
         state.focus?.let { show(context, context.getSystemService(NotificationManager::class.java), state, it) }
     }
 
+    /** For [BlockService], which shares it. */
+    fun current(context: Context, state: AppState, session: FocusSession): Notification {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(quiet())
+        return if (mayBeLive(manager)) live(context, state, session, ticking = true) else own(context, state, session)
+    }
+
     /** Uphill's own look. */
     private fun own(context: Context, state: AppState, session: FocusSession): Notification {
         val left = session.left(System.currentTimeMillis())

@@ -60,6 +60,7 @@ private val FOCUS_LENGTHS = listOf(15, 25, 45, 60)
 /**
  * Focus on one task against the clock, or take a break. The app shell watches the clock, so a session ends on time
  * whichever tab is open; [end] is what it has to say then, see [FocusEnd].
+ * [extras] is what only some systems can do.
  */
 @Composable
 fun PomodoroScreen(
@@ -68,6 +69,7 @@ fun PomodoroScreen(
     navigator: Navigator,
     contentPadding: PaddingValues,
     showScene: Boolean,
+    extras: @Composable (running: Boolean) -> Unit,
     end: @Composable () -> Unit,
 ) {
     val focus = state.focus
@@ -118,6 +120,7 @@ fun PomodoroScreen(
                 SecondaryButton("+$MORE_MINUTES min", Modifier.weight(1f)) { TaskStore.extendFocus() }
             }
             SecondaryButton(if (focus.isBreak) "End break" else "End session", Modifier.padding(horizontal = 16.dp)) { TaskStore.stopFocus() }
+            if (!focus.isBreak) extras(true)
             if (!notifications.allowed) Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { NotificationsOff(notifications.ask) }
         } else {
             ScreenHeader("Focus", "Pick a task. The climber pushes while you work.")
@@ -160,6 +163,7 @@ fun PomodoroScreen(
                 }
             }
             VSpace(28.dp)
+            extras(false)
             FocusChoices(state.settings)
         }
         VSpace(20.dp)

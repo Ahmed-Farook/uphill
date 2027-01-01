@@ -40,6 +40,7 @@ private const val CHANNEL = "reminders"
 object Notifier {
     @Synchronized
     fun refresh(context: Context) {
+        Blocking.follow(context)
         FocusNotice.follow(context)
         val alarms = context.getSystemService(AlarmManager::class.java)
         val intent = PendingIntent.getBroadcast(

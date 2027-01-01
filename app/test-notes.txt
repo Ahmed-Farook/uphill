@@ -1,7 +1,8 @@
-The focus timer should now ring even when your phone is on silent.
-- Turn your alarm volume up, and put the phone on silent.
-- In the Focus tab, choose "Ring even on silent", then start a 1-minute session (Length, then Custom).
-- Lock the phone and wait. It should ring.
-- Do it again with Uphill open, and once more with another app open.
-- Tap Done or Not yet, or swipe the notification away, while it rings. The sound should stop.
-- Try it on vibrate too.
+Block distracting apps while you focus.
+- In the Focus tab, under Block apps, choose On and pick an app or two.
+- Tap Allow on both lines and turn each one on. If your phone says it's restricted, follow the hint below them.
+- Start a session, then open a blocked app. Uphill should cover it within a second.
+- Try Back to focus, the back gesture, and Open for 1 minute. The app should close again after that minute.
+- Pause the session, or let it end. The app should open normally.
+- Lock the phone for a few minutes during a session, unlock it and try a blocked app again.
+- Check that the timer still shows and rings as before.

@@ -124,6 +124,7 @@ fun App(
     navigator: Navigator = rememberSaveable(saver = Navigator.Saver) { Navigator() },
     topInset: Dp = 0.dp,
     widgetSettings: @Composable () -> Unit = {},
+    focusExtras: @Composable (running: Boolean) -> Unit = {},
     settingsExtras: @Composable () -> Unit = {},
 ) {
     var today by remember { mutableStateOf(TaskStore.today()) }
@@ -167,7 +168,7 @@ fun App(
         val padding = PaddingValues(0.dp)
         Crossfade(navigator.tab, animationSpec = tween(160)) { tab -> when (tab) {
             0 -> HomeScreen(state, today, evening, navigator, padding, showScene, addFocus, onFocus = navigator::focus)
-            TAB_FOCUS -> PomodoroScreen(state, today, navigator, padding, showScene) { FocusEnd(state, answered) { answered = it } }
+            TAB_FOCUS -> PomodoroScreen(state, today, navigator, padding, showScene, focusExtras) { FocusEnd(state, answered) { answered = it } }
             TAB_CLIMBS -> ClimbsScreen(state, today, navigator)
             else -> SettingsScreen(state, padding, version, widgetSettings, settingsExtras)
         } }
