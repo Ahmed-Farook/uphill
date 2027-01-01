@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -151,7 +150,7 @@ fun HomeScreen(
     LazyColumn(Modifier.fillMaxSize().background(P.bg), state = list, contentPadding = contentPadding) {
         item {
             val open = state.tasksOn(today).count { !it.done }
-            ScreenHeader("Today", if (target.total == 0) "Nothing planned yet" else if (open == 0) "All done" else if (open == 1) "1 task left" else "$open tasks left") { settings() }
+            ScreenHeader("Today", if (target.total == 0) "Nothing planned yet" else if (open == 0) "All done" else if (open == 1) "1 task left" else "$open tasks left", today.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))) { settings() }
         }
         if (showScene) item {
             Column {
@@ -332,14 +331,14 @@ internal fun TaskOptions(task: Task, days: Int, list: Int, canMove: Boolean, nam
             Heading("Remind me")
             ReminderChoice(task.time, past = { !planned && it <= LocalTime.now().toSecondOfDay() / 60 }) { TaskStore.setTime(task.id, it) }
         }
-        FlowRow(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (days != Repeat.EVERY_DAY) PillButton("Every day", primary = false) { TaskStore.setRepeat(task.id, Repeat.EVERY_DAY) }
+        FilledRows(Modifier.padding(top = 24.dp)) {
+            if (days != Repeat.EVERY_DAY) ActionButton(Icons.Repeat, "Every day", Modifier) { TaskStore.setRepeat(task.id, Repeat.EVERY_DAY) }
             if (days != 0) {
-                if (!task.done) PillButton(when (list) { LIST_TODAY -> "Skip today"; LIST_TOMORROW -> "Skip tomorrow"; else -> "Skip this day" }, primary = false) { TaskStore.delete(task.id) }
-                DangerButton("Stop repeating") { TaskStore.stopRepeat(task.id) }
+                if (!task.done) ActionButton(Icons.Skip, when (list) { LIST_TODAY -> "Skip today"; LIST_TOMORROW -> "Skip tomorrow"; else -> "Skip this day" }, Modifier) { TaskStore.delete(task.id) }
+                DangerButton("Stop repeating", Modifier) { TaskStore.stopRepeat(task.id) }
             } else {
-                if (!task.done && canMove) PillButton(if (planned) "Move to today" else "Move to tomorrow", primary = false, onClick = onMove)
-                if (inList) DangerButton("Delete") { TaskStore.delete(task.id) }
+                if (!task.done && canMove) ActionButton(if (planned) Icons.Sooner else Icons.Later, if (planned) "Move to today" else "Move to tomorrow", Modifier, onMove)
+                if (inList) DangerButton("Delete", Modifier) { TaskStore.delete(task.id) }
             }
         }
     }

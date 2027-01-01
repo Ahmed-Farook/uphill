@@ -248,6 +248,11 @@ class DetailsTest {
         rule.onNodeWithText("Start focus").performClick(); rule.waitForIdle()
         assertEquals(1, navigator.tab); rule.onNodeWithText("Work on").assertExists()
         rule.runOnIdle { navigator.edit(task("Finish the slides").id) }; rule.waitForIdle()
+        // Repeating has buttons of its own. Once that is stopped it can be deleted again, and the page stays open throughout.
+        rule.onNodeWithText("Every day").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Delete").assertDoesNotExist()
+        rule.onNodeWithText("Stop repeating").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(task("Finish the slides").id, navigator.opened)
         rule.onNodeWithContentDescription("Delete").performClick(); rule.waitForIdle()
         assertTrue("asks first", TaskStore.state.value.tasks.any { it.title == "Finish the slides" })
         save("page-delete")
@@ -276,7 +281,7 @@ class DetailsTest {
             val name = "look-$kind-${theme.name.lowercase()}"
             save("$name-1home")
             rule.runOnIdle { navigator.adding = true }; save("$name-2add"); rule.runOnIdle { navigator.adding = false }
-            if (phone) { rule.runOnIdle { navigator.opened = task("Finish the slides").id }; save("$name-3task"); rule.runOnIdle { navigator.opened = null } }
+            if (phone) { rule.runOnIdle { navigator.opened = task("Finish the slides").id }; save("$name-3task"); rule.runOnIdle { navigator.opened = task("Water the plants").id }; save("$name-3plain"); rule.runOnIdle { navigator.opened = task("Morning walk").id }; save("$name-3repeat"); rule.runOnIdle { navigator.opened = null } }
             listOf(1 to "4focus", 2 to "5climbs", 3 to "6settings").forEach { (tab, file) -> rule.runOnIdle { navigator.tab = tab }; save("$name-$file") }
         }
         rule.runOnIdle { TaskStore.stopRepeat(task("Morning walk").id) }

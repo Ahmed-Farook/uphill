@@ -1,6 +1,5 @@
-The hill now melts into the page, and Delete is easier to find.
-- Home: the brown bar under the hill is gone. Look at it in light and dark.
-- Finish a task and check the percentage and the line below the hill.
-- Tap a task's name. Delete is now the red bin at the top, and asks once more.
-- On a repeating task, Stop repeating is red too.
-- Start a focus session and look at the timer card.
+Clearer buttons on a task's page, and the date beside Today.
+- Tap a task's name. Every day and Move to tomorrow are wider, in a warm color with an icon.
+- Try both, and on a repeating task try Skip today and Stop repeating.
+- Home: check that the date beside Today is right.
+- Finish every task of a day: your streak shows at the right, under the hill.

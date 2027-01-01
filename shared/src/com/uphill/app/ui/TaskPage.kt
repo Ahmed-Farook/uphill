@@ -1,5 +1,6 @@
 package com.uphill.app.ui
 
+import androidx.compose.runtime.key
 import kotlinx.coroutines.delay
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
@@ -61,7 +62,7 @@ internal fun TaskPage(state: AppState, task: Task, today: LocalDate, naming: Boo
             RoundButton(Icons.Back, "Back", onClick = onClose)
             Spacer(Modifier.weight(1f))
             // Up here it is in sight however many steps there are. A repeating task is stopped or skipped further down.
-            if (state.repeatOf(task) == null) DeleteButton(Modifier.padding(end = if (list == LIST_TODAY) 10.dp else 0.dp)) { TaskStore.delete(task.id) }
+            if ((state.repeatOf(task)?.days ?: 0) == 0) DeleteButton(Modifier.padding(end = if (list == LIST_TODAY) 10.dp else 0.dp)) { TaskStore.delete(task.id) }
             if (list == LIST_TODAY) RoundButton(Icons.Check, if (task.done) "Mark as not done" else "Mark as done", filled = task.done) {
                 if (!task.done) feedback.ticked()
                 TaskStore.toggle(task.id)
@@ -70,9 +71,11 @@ internal fun TaskPage(state: AppState, task: Task, today: LocalDate, naming: Boo
         On(Ground.CARD) {
             Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(P.surface)) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 24.dp)) {
+                    key(task.id) {
                     TaskOptions(task, state.repeatOf(task)?.days ?: 0, list, canMove = state.tasksOn(other).size < state.settings.dailyCap, naming = naming, title = Type.display) {
                         TaskStore.move(task.id, other)
                         onClose()
+                    }
                     }
                 }
                 if (showBar && !task.done && list == LIST_TODAY) Box(Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {

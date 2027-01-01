@@ -1,5 +1,7 @@
 package com.uphill.app.ui
 
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
@@ -130,6 +132,9 @@ data class Palette(
 ) {
     /** The part of a progress bar still to go, on the page. */
     val track get() = lerp(bg, textSecondary, 0.2f)
+
+    /** A button that should stand out from the choices around it, without being the main one. */
+    val warm get() = lerp(surface, accent, if (dark) 0.24f else 0.32f)
 }
 
 private val Light = Palette(
@@ -275,6 +280,10 @@ private fun line(name: String, d: String): ImageVector =
     ).build()
 
 object Icons {
+    val Repeat = line("repeat", "M16.5,3.5l3,3 -3,3M19.2,6.5H8a3.5,3.5 0 0,0 -3.5,3.5v1.2M7.5,20.5l-3,-3 3,-3M4.8,17.5H16a3.5,3.5 0 0,0 3.5,-3.5v-1.2")
+    val Later = line("later", "M4.5,12h14.5M13.2,6.2l5.8,5.8 -5.8,5.8")
+    val Sooner = line("sooner", "M19.5,12H5M10.8,6.2L5,12l5.8,5.8")
+    val Skip = line("skip", "M6,6.2l8,5.8 -8,5.8zM18,6.2v11.6")
     val Bin = line("bin", "M4.8,6.8h14.4M9.3,6.6V5a1.2,1.2 0 0,1 1.2,-1.2h3a1.2,1.2 0 0,1 1.2,1.2v1.6M6.6,7l0.7,11.6a1.6,1.6 0 0,0 1.6,1.5h6.2a1.6,1.6 0 0,0 1.6,-1.5L17.4,7M10.3,10.8v5.4M13.7,10.8v5.4")
     val Home = icon("home", "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z")
     val Timer = icon(
@@ -448,10 +457,13 @@ fun RoundButton(icon: ImageVector, label: String, filled: Boolean = false, onCli
 
 /** The name of a screen, and in the same size but softer the one thing to know about it. */
 @Composable
-fun ScreenHeader(title: String, subtitle: String? = null, trailing: @Composable () -> Unit = {}) {
+fun ScreenHeader(title: String, subtitle: String? = null, beside: String? = null, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = if (M.desktop) 18.dp else 14.dp, bottom = 18.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = Type.display, color = P.text)
+            Row {
+                Text(title, style = Type.display, color = P.text, modifier = Modifier.alignByBaseline())
+                if (beside != null) Text(beside, style = Type.body, color = P.textSecondary, maxLines = 1, modifier = Modifier.padding(start = 10.dp).alignByBaseline())
+            }
             if (subtitle != null) Text(subtitle, style = Type.display.copy(fontWeight = FontWeight.Light), color = P.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         trailing()
@@ -509,12 +521,47 @@ fun PillButton(label: String, primary: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** Buttons side by side over the whole width, each at least as wide as its words; those that don't fit go on a line of their own. */
+@Composable
+fun FilledRows(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Layout(content, modifier.fillMaxWidth()) { buttons, limits ->
+    val gap = 8.dp.roundToPx()
+    val width = limits.maxWidth
+    val needs = buttons.map { it.maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(width) }
+    val lines = mutableListOf<MutableList<Int>>()
+    buttons.indices.forEach { i ->
+        val line = lines.lastOrNull()
+        if (line != null && line.sumOf { needs[it] + gap } + needs[i] <= width) line += i else lines += mutableListOf(i)
+    }
+    val placed = lines.map { line ->
+        val spare = (width - line.sumOf { needs[it] } - gap * (line.size - 1)) / line.size
+        line.map { i -> buttons[i].measure(Constraints.fixedWidth(needs[i] + spare)) }
+    }
+    layout(width, placed.sumOf { line -> line.maxOf { it.height } } + gap * (placed.size - 1).coerceAtLeast(0)) {
+        var y = 0
+        placed.forEach { line ->
+            var x = 0
+            line.forEach { it.placeRelative(x, y); x += it.width + gap }
+            y += line.maxOf { it.height } + gap
+        }
+    }
+}
+
+/** What can be done with a task as a whole: wider than the choices above it, and in a color of its own. */
+@Composable
+fun ActionButton(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) = Row(
+    modifier.height(if (M.desktop) 38.dp else 50.dp).clip(CircleShape).background(P.warm).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+) {
+    Icon(icon, null, tint = P.text, modifier = Modifier.size(18.dp))
+    Text(label, style = Type.label.copy(fontWeight = FontWeight.SemiBold), color = P.text, maxLines = 1)
+}
+
 /** Like [PillButton], for deleting: red, so it is found at a glance. */
 @Composable
-fun DangerButton(label: String, onClick: () -> Unit) = Row(
-    Modifier.clip(CircleShape).background(P.dangerSoft).clickable(role = Role.Button, onClick = onClick)
-        .padding(start = 12.dp, end = 16.dp, top = if (M.desktop) 7.dp else 10.dp, bottom = if (M.desktop) 7.dp else 10.dp),
-    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+fun DangerButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Row(
+    modifier.height(if (M.desktop) 38.dp else 50.dp).clip(CircleShape).background(P.dangerSoft).clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 14.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
 ) {
     Icon(Icons.Bin, null, tint = P.danger, modifier = Modifier.size(17.dp))
     Text(label, style = Type.label.copy(fontWeight = FontWeight.SemiBold), color = P.danger, maxLines = 1)
