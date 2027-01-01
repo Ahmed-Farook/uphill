@@ -1,23 +1,23 @@
 {
-  "tag_name": "v1.18.3",
-  "body": "On Android, the focus timer now rings on phones that stayed quiet on silent.",
+  "tag_name": "v1.19.0",
+  "body": "A fresh new look everywhere, and Android can block distracting apps while you focus.",
   "assets": [
     {
       "name": "Uphill-Android.apk",
-      "digest": "sha256:60a7c9632371064ec4d126bf96f906936839db85be2d776546948a81d4eca708"
+      "digest": "sha256:00fc7a0308b2993f20ec10dc5609547326ce6b9dd220197c3a36008f56544bfe"
     },
     {
       "name": "Uphill-Windows.exe",
-      "digest": "sha256:d18f60e6412f9089cd666738ed9ca80e9fd2065858a22b7bdf2e15ec1d208baf"
+      "digest": "sha256:5dd60bf87ec966e33546ecb642b18c16e13f662b36606539c4d364cc44ba5d42"
     },
     {
       "name": "Uphill-Mac-Apple-Silicon.dmg",
-      "digest": "sha256:a6f42c6846b8c8dd5fff02efebe92434aaf47366e151e1c73e703ab2491ac3f5"
+      "digest": "sha256:021498438fec017c91b464fcd3b83924dad30da1b1b77e0f79f0ed4938f5d6e1"
     },
     {
       "name": "Uphill-Mac-Intel.dmg",
-      "digest": "sha256:dcb5ffb4cbd19c80af8b4ff82f5053f660fc23254c5417100c16876e315da035"
+      "digest": "sha256:6c6329e3274f8faf847be90e1e534f56b8569780a77754ad3efd1d1b37694463"
     }
   ],
-  "signature": "ua2VptPXKHjILAnahLhqMRNtlUjS/dz2+DhLqL9SQFf1JTmFZ7L2sIHcgIaA/iLa6IYHFyiE2E2r+nnRryY2Ag=="
+  "signature": "VslTbh3CBJ0tZLPUvTUL/jDtctygyAZVuqYjvnH5cb13CiDYrdwB2u0TivZglV3psHwFbRn1GDNDj3aIkRikCg=="
 }
