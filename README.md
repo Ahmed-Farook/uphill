@@ -38,3 +38,7 @@ After that, Uphill tells you about new versions and installs them for you.
 Your tasks stay on your device unless you turn on syncing. Read more on the [privacy page](PRIVACY.md).
 
 Want to build it yourself? See [Building and releasing](docs/DEVELOPING.md).
+
+## License
+
+Uphill is open source under the [MIT license](LICENSE). The website's font, Bricolage Grotesque, has [its own license](website/assets/font-license.txt).
