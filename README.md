@@ -3,7 +3,7 @@
 A free to-do app where every task you finish pushes a boulder up a hill. Finish them all and the climber sits at the summit.
 At midnight, the climb starts again.
 
-![Uphill on Android: the live wallpaper with the task widget, today's tasks, a focus session, and its timer on the lock screen](docs/app.webp)
+![Uphill on Android: the live wallpaper with the task widget, today's tasks, a focus session, and the screen shown in place of a blocked app](docs/app.webp)
 
 ![Uphill on a Mac at night: the climb above a city on the left, today's events and tasks on the right](docs/mac.webp)
 
@@ -30,7 +30,7 @@ After that, Uphill tells you about new versions and installs them for you.
 - **Live wallpaper** on Android, Mac and Windows, with seven scenes to choose from.
 - **Widgets** on Android and Mac to tick off and add tasks.
 - **Quick add**: type "Gym tomorrow 6pm" or "Water plants every Monday".
-- **Focus timer** with breaks and a choice of sounds. On Android it can ring even on silent. The time left shows in your notifications, menu bar or taskbar.
+- **Focus timer** with breaks and a choice of sounds. On Android it can ring even on silent and block apps that distract you. The time left shows in your notifications, menu bar or taskbar.
 - **Planning**: reminders, repeating tasks, notes and small steps.
 - **Climbs**: your streaks, finished days and a look back at each week.
 - **Google**, if you want it: sync your tasks between devices and see today's events above them.
