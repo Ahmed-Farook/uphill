@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,10 +69,7 @@ fun UpdateBanner(state: AppState, version: String) {
 internal fun UpdateCard(update: Update, step: UpdateStep?, onClose: () -> Unit) {
     val links = LocalUriHandler.current
     val busy = step is UpdateStep.Downloading || step == UpdateStep.Installing
-    Column(
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(M.corner + 2.dp)).background(P.surface),
-    ) {
+    Card(Modifier.padding(top = 12.dp), PaddingValues(0.dp)) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
@@ -81,7 +79,7 @@ internal fun UpdateCard(update: Update, step: UpdateStep?, onClose: () -> Unit) 
                         UpdateStep.Failed -> "The update didn't go through"
                         null -> "Version ${update.version} is here"
                     },
-                    style = Type.body.copy(fontWeight = FontWeight.Bold), color = P.text,
+                    style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = P.text,
                 )
                 Text(
                     when (step) {
@@ -130,7 +128,7 @@ internal fun UpdateCard(update: Update, step: UpdateStep?, onClose: () -> Unit) 
 internal fun VersionRow(version: String) {
     val check by Updates.check.collectAsState()
     val available by Updates.available.collectAsState()
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 13.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text("Uphill $version", style = Type.body, color = P.text)
             val news = when {

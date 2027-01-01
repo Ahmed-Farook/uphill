@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.uphill.app.platform.IS_MAC
 import com.uphill.app.platform.PROGRAM
-import com.uphill.app.ui.Group
+import com.uphill.app.ui.Fold
 import com.uphill.app.ui.P
 import com.uphill.app.ui.PillButton
 import com.uphill.app.ui.Type
@@ -73,8 +73,8 @@ fun AssistantSettings(claude: ClaudeApp = remember { ClaudeApp.here() }, program
         }
         connected = claude.connected(program)
     }
-    Group(
-        "AI assistants",
+    Fold(
+        "AI assistants", if (connected) "On" else "",
         "Lets Claude on this computer read and change your tasks when you ask it to. What it reads is sent to Anthropic, the company behind Claude. Off until you connect it.",
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

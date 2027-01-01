@@ -35,7 +35,9 @@ import com.uphill.app.platform.MacDesktop
 import com.uphill.app.platform.QUICK_KEYS
 import com.uphill.app.platform.WindowsDesktop
 import com.uphill.app.ui.AddTaskBar
-import com.uphill.app.ui.Group
+import com.uphill.app.ui.Fold
+import com.uphill.app.ui.Ground
+import com.uphill.app.ui.On
 import com.uphill.app.ui.P
 import com.uphill.app.ui.SectionTitle
 import com.uphill.app.ui.Segmented
@@ -100,11 +102,11 @@ fun QuickAddWindow(state: AppState, onClose: () -> Unit) {
         UphillTheme(state.settings.theme, desktop = true) {
             Box(Modifier.fillMaxSize().padding(1.dp), contentAlignment = Alignment.TopCenter) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(P.bg)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(P.surface)
                         .border(1.dp, P.surfaceStrong, RoundedCornerShape(20.dp)).padding(top = 16.dp, bottom = 10.dp),
                 ) {
                     SectionTitle("New task", "${state.tasksOn(TaskStore.today()).size} of ${state.settings.dailyCap} today")
-                    AddTaskBar(focus, onAdded = onClose)
+                    On(Ground.CARD) { AddTaskBar(focus, onAdded = onClose) }
                 }
             }
         }
@@ -116,8 +118,8 @@ private fun spelledOut(choice: Int) = QUICK_KEYS[choice - 1].replace("\u2303", "
 /** The computer-only part of Settings about it. [failed] when another app has the keys. */
 @Composable
 fun QuickAddSettings(choice: Int, failed: Boolean) {
-    Group(
-        "Quick add",
+    Fold(
+        "Quick add", if (choice == 0) "Off" else QUICK_KEYS[choice - 1],
         when {
             failed -> "Another app already uses ${spelledOut(choice)}. Try the other one."
             choice == 0 -> "Keys that open a small bar over any app, to add a task without leaving what you are doing."

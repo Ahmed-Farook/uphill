@@ -71,10 +71,10 @@ class FocusTest {
     /** The hill never rests during a session, so waiting for the screen to would take forever: its clock is moved by hand. */
     private fun settle() { if (!rule.mainClock.autoAdvance) rule.mainClock.advanceTimeBy(500) }
     private fun start() {
-        rule.onNodeWithText("Start 25-minute focus").performScrollTo()
+        rule.onNodeWithText("Start").performScrollTo()
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithText("Start 25-minute focus").performClick()
+        rule.onNodeWithText("Start").performClick()
         settle()
     }
     private fun end(button: String = "End session") {
@@ -194,7 +194,7 @@ class FocusTest {
         rule.runOnIdle { TaskStore.startBreak() }
         rule.mainClock.autoAdvance = false
         settle(); settle()
-        rule.onNodeWithText("The boulder can wait. So can you.").assertExists()
+        rule.onNodeWithText("The boulder can wait").assertExists()
         rule.onNodeWithText("End break").performSemanticsAction(SemanticsActions.OnClick)
         settle(); rule.mainClock.autoAdvance = true
         assertEquals(null, TaskStore.state.value.focus)
@@ -265,17 +265,19 @@ class FocusTest {
 
     @Test fun theChoicesAreInTheFocusTab() {
         show(phone = true)
-        tab("Settings")
-        for (gone in listOf("Focus length", "Break length", "When time is up")) rule.onNodeWithText(gone).assertDoesNotExist()
-        tab("Focus")
-        rule.onAllNodesWithText("Custom")[0].performScrollTo().performClick()
+        tap(rule.onNodeWithContentDescription("Settings"))
+        for (gone in listOf("Break", "Sound", "Options")) rule.onNodeWithText(gone).assertDoesNotExist()
+        tap(rule.onNodeWithContentDescription("Back")); tab("Focus")
+        rule.onNodeWithText("Other").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Number of minutes").performTextReplacement("90"); rule.waitForIdle()
         assertEquals(90, TaskStore.state.value.settings.focusMinutes)
-        rule.onNodeWithText("Start 90-minute focus").assertExists()
-        rule.onNodeWithText("Bowl").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("1:30:00").assertExists()
+        rule.onNodeWithText("Sound").performScrollTo().performClick(); rule.waitForIdle()
+        // Scrolled only just into view, they are behind the floating bar.
+        rule.onNodeWithText("Bowl").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertEquals(Tone.BOWL, TaskStore.state.value.settings.focusTone)
-        rule.onNodeWithText("Break length").performScrollTo()
-        rule.onNodeWithText("Silent").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Bowl, 3 seconds").assertExists(); rule.onNodeWithText("Break").performScrollTo()
+        rule.onNodeWithText("Silent").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertFalse(TaskStore.state.value.settings.focusSound)
         rule.onNodeWithText("10 seconds").assertDoesNotExist()
         TaskStore.setFocusTone(Tone.BELLS)

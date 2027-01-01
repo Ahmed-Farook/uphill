@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -56,7 +57,7 @@ fun NumberChoice(
     var tapped by remember { mutableStateOf(false) }
     Column(modifier) {
         Segmented(
-            presets + null, if (custom) null else value, { if (it == null) "Custom" else label(it) },
+            presets + null, if (custom) null else value, { if (it == null) "Other" else label(it) },
             {
                 custom = it == null
                 tapped = custom
@@ -78,7 +79,7 @@ private fun NumberField(value: Int, unit: String, range: IntRange, onSet: (Int) 
 
     Row(
         Modifier.padding(top = 10.dp).fillMaxWidth().height(M.field)
-            .clip(RoundedCornerShape(M.corner + 2.dp)).background(P.surface).padding(horizontal = 16.dp),
+            .clip(CircleShape).background(well).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(
@@ -89,8 +90,8 @@ private fun NumberField(value: Int, unit: String, range: IntRange, onSet: (Int) 
                 digits.toIntOrNull()?.takeIf { it in range }?.let(onSet)
             },
             singleLine = true,
-            textStyle = Type.body.copy(color = P.text, fontWeight = FontWeight.Bold),
-            cursorBrush = SolidColor(P.text),
+            textStyle = Type.body.copy(color = ink, fontWeight = FontWeight.SemiBold),
+            cursorBrush = SolidColor(ink),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             modifier = Modifier.width(48.dp).focusRequester(focus)
@@ -98,7 +99,7 @@ private fun NumberField(value: Int, unit: String, range: IntRange, onSet: (Int) 
                 // Leaving an empty or impossible number behind goes back to the one in use.
                 .onFocusChanged { if (!it.isFocused && text.text != "$value") text = TextFieldValue("$value") },
         )
-        Text(unit, style = Type.body, color = P.textSecondary)
+        Text(unit, style = Type.body, color = softInk)
     }
     val message = if (typed == null || typed !in range) "Type a number from ${range.first} to ${range.last}." else advice(typed)
     if (message != null) {
@@ -106,7 +107,7 @@ private fun NumberField(value: Int, unit: String, range: IntRange, onSet: (Int) 
         val view = remember { BringIntoViewRequester() }
         LaunchedEffect(message) { view.bringIntoView() }
         Text(
-            message, style = Type.caption, color = P.text,
+            message, style = Type.caption, color = ink,
             modifier = Modifier.bringIntoViewRequester(view).padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 12.dp),
         )
     }

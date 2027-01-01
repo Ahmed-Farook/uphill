@@ -66,7 +66,7 @@ class EditTaskActivity : ComponentActivity() {
                     SectionTitle("Edit task", modifier = Modifier.weight(1f))
                     PillButton("Done", primary = true, onClick = ::finish)
                 }
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 14.dp)) {
                     val tomorrow = today.plusDays(1)
                     TaskOptions(task, state.repeatOf(task)?.days ?: 0, LIST_TODAY, canMove = state.tasksOn(tomorrow).size < state.settings.dailyCap, naming = true) {
                         TaskStore.move(task.id, tomorrow)
@@ -90,12 +90,14 @@ class EditTaskActivity : ComponentActivity() {
 /** A panel at the bottom of the screen; pressing beside it closes it. */
 @Composable
 private fun ComponentActivity.Sheet(state: AppState, content: @Composable ColumnScope.() -> Unit) = UphillTheme(state.settings.theme) {
+    On(Ground.CARD) {
     val quiet = remember { MutableInteractionSource() }
     Box(Modifier.fillMaxSize().clickable(quiet, null) { finish() }.safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
         Column(
-            Modifier.padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(P.bg)
+            Modifier.padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(CARD_CORNER)).background(P.surface)
                 .clickable(remember { MutableInteractionSource() }, null) { }.padding(top = 18.dp, bottom = 6.dp),
             content = content,
         )
     }
+}
 }

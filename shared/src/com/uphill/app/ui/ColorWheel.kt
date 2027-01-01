@@ -69,7 +69,7 @@ internal fun ColorWheelDialog(title: String, start: Int, onPick: (Int) -> Unit, 
     var color by remember { mutableStateOf(Hsv.of(start)) }
     Dialog(onDismissRequest = onClose) {
         Column(
-            Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(24.dp)).background(if (P.dark) P.surface else P.bg).padding(20.dp),
+            Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(24.dp)).background(P.surface).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(title, style = Type.title, color = P.text, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))

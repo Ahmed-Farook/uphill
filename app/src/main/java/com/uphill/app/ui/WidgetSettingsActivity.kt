@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -35,7 +36,7 @@ class WidgetSettingsActivity : ComponentActivity() {
                 Column(Modifier.fillMaxSize().background(P.bg).safeDrawingPadding()) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         ScreenHeader("Widget")
-                        WidgetLook(state)
+                        Card(padding = PaddingValues(top = 4.dp, bottom = 18.dp)) { WidgetLook(state) }
                     }
                     Box(Modifier.padding(16.dp)) { PrimaryButton("Done") { finish() } }
                 }

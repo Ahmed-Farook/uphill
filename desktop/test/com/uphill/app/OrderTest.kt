@@ -98,7 +98,7 @@ class OrderTest {
 
     @Test fun picksAScene() {
         open(); show()
-        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithContentDescription("Settings").performClick()
         rule.onNodeWithText("Snow").performClick()
         rule.waitForIdle(); save("scene-choice")
         assertEquals(Scene.SNOW, TaskStore.state.value.settings.scene)
@@ -107,6 +107,7 @@ class OrderTest {
     @Test fun connectsClaudeOnScreen() {
         val claude = ClaudeApp(Files.createTempDirectory("claude").toFile())
         rule.setContent { UphillTheme(com.uphill.app.data.ThemeMode.DARK, desktop = true) { androidx.compose.foundation.layout.Column { AssistantSettings(claude, "/A/Uphill") } } }
+        rule.onNodeWithText("AI assistants").performClick()
         rule.onNodeWithText("Connect Claude app").performClick()
         rule.waitForIdle(); save("assistant-settings")
         assertTrue(claude.connected("/A/Uphill"))

@@ -63,3 +63,6 @@ object Bell {
         if (it.id == MouseEvent.MOUSE_PRESSED || it.id == KeyEvent.KEY_PRESSED) stop()
     }, AWTEvent.MOUSE_EVENT_MASK or AWTEvent.KEY_EVENT_MASK)
 }
+
+/** Computers have no such gesture; there Escape closes what a field is in. */
+@Suppress("UNUSED_PARAMETER") @Composable fun BackPress(on: Boolean, onBack: () -> Unit) {}

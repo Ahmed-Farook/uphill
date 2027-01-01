@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -57,7 +58,7 @@ import com.uphill.app.data.TaskStore
 @Composable
 internal fun EditField(
     value: String, description: String, style: TextStyle, modifier: Modifier = Modifier, hint: String = "",
-    lines: Int = 1, limit: Int = Int.MAX_VALUE, needed: Boolean = false, wraps: Boolean = false, onDone: (String) -> Unit,
+    lines: Int = 1, limit: Int = Int.MAX_VALUE, needed: Boolean = false, wraps: Boolean = false, soft: Boolean = false, onDone: (String) -> Unit,
 ) {
     var field by remember(value) { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     val text = field.text
@@ -75,7 +76,7 @@ internal fun EditField(
         },
         singleLine = lines == 1 && !wraps,
         maxLines = if (wraps) Int.MAX_VALUE else lines,
-        textStyle = style.copy(color = P.text),
+        textStyle = style.copy(color = if (soft) P.textSecondary else P.text),
         cursorBrush = SolidColor(P.text),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (lines == 1) ImeAction.Done else ImeAction.Default),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
@@ -90,21 +91,14 @@ internal fun EditField(
     )
 }
 
-private val box @Composable get() = Modifier.clip(RoundedCornerShape(M.corner)).background(P.surfaceStrong)
-private val inset @Composable get() = Modifier.padding(horizontal = 14.dp, vertical = if (M.desktop) 10.dp else 13.dp)
-
-/** The note and the steps among a task's options. */
+/** The steps among a task's options. */
 @Composable
-internal fun NoteAndSteps(task: Task) {
-    EditField(
-        task.note, "Note", Type.body, Modifier.fillMaxWidth().then(box).then(inset), hint = "Add a note",
-        lines = 5, limit = MAX_NOTE_LENGTH,
-    ) { TaskStore.setNote(task.id, it) }
-    Column(Modifier.fillMaxWidth().then(box)) {
+internal fun Steps(task: Task) {
+    Column(Modifier.fillMaxWidth()) {
         task.steps.forEachIndexed { i, step ->
             key(i) {
-                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StepCircle(step.done, 16.dp)
+                Row(Modifier.fillMaxWidth().heightIn(min = if (M.desktop) 34.dp else 46.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StepCircle(step.done, if (M.desktop) 17.dp else 20.dp)
                     EditField(
                         step.text, "Step ${i + 1}", Type.body, Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp), limit = MAX_STEP_LENGTH,
                     ) { new -> TaskStore.setSteps(task.id) { steps -> steps.mapIndexed { at, s -> if (at == i) s.copy(text = new) else s } } }
@@ -127,8 +121,8 @@ private fun NewStep(task: Task) {
         text = ""
     }
     DisposableEffect(Unit) { onDispose { add() } }
-    Row(Modifier.fillMaxWidth().then(inset), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Add, null, tint = P.textSecondary, modifier = Modifier.size(16.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = if (M.desktop) 34.dp else 46.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Add, null, tint = P.textSecondary, modifier = Modifier.size(if (M.desktop) 17.dp else 20.dp))
         BasicTextField(
             value = text,
             onValueChange = { text = it.take(MAX_STEP_LENGTH) },
@@ -141,7 +135,7 @@ private fun NewStep(task: Task) {
             modifier = Modifier.weight(1f).padding(start = 12.dp).semantics { contentDescription = "New step" }.onFocusChanged { if (!it.isFocused) add() },
             decorationBox = { field ->
                 Box {
-                    if (text.isEmpty()) Text(if (task.steps.isEmpty()) "Break it into small steps" else "Add a step", style = Type.body, color = P.textSecondary)
+                    if (text.isEmpty()) Text("Add a step", style = Type.body, color = P.textSecondary)
                     field()
                 }
             },
@@ -152,7 +146,7 @@ private fun NewStep(task: Task) {
 /** Below a task in the list: its steps, to tick one by one. Those of a later day only show. */
 @Composable
 internal fun StepLines(task: Task, planned: Boolean) {
-    Column(Modifier.fillMaxWidth().padding(start = M.textStart - 10.dp, end = 12.dp, bottom = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = (if (M.desktop) M.textStart else 56.dp) - 10.dp, end = 12.dp, bottom = 8.dp)) {
         task.steps.forEachIndexed { i, step ->
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
@@ -162,7 +156,7 @@ internal fun StepLines(task: Task, planned: Boolean) {
             ) {
                 StepCircle(step.done, if (M.desktop) 15.dp else 18.dp)
                 Text(
-                    step.text, style = Type.caption, color = if (step.done) P.textTertiary else P.text,
+                    step.text, style = Type.caption, color = if (step.done) P.textSecondary else P.text,
                     textDecoration = if (step.done) TextDecoration.LineThrough else null, modifier = Modifier.padding(start = 10.dp),
                 )
             }
@@ -172,5 +166,7 @@ internal fun StepLines(task: Task, planned: Boolean) {
 
 @Composable
 private fun StepCircle(done: Boolean, size: Dp) {
-    if (done) Box(Modifier.size(size).clip(CircleShape).background(P.accent)) else Box(Modifier.size(size).border(1.5.dp, P.textTertiary, CircleShape))
+    if (done) Box(Modifier.size(size).clip(CircleShape).background(P.accent), contentAlignment = Alignment.Center) {
+        Icon(Icons.Check, null, tint = Color(0xFF2A160C), modifier = Modifier.size(size * 0.7f))
+    } else Box(Modifier.size(size).border(1.5.dp, P.textTertiary, CircleShape))
 }

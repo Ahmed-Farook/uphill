@@ -48,3 +48,7 @@ fun rememberFeedback(): Feedback {
         }
     }
 }
+
+/** The phone's back gesture or button. */
+@Composable
+fun BackPress(on: Boolean, onBack: () -> Unit) = androidx.activity.compose.BackHandler(on, onBack)

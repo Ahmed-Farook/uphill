@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,7 +52,7 @@ import java.util.Locale
 
 /** The days behind you: streaks, and a calendar in which every finished day is a full circle. */
 @Composable
-fun ClimbsScreen(state: AppState, today: LocalDate, navigator: Navigator) {
+fun ClimbsScreen(state: AppState, today: LocalDate, navigator: Navigator, contentPadding: PaddingValues, settings: @Composable () -> Unit) {
     var month by remember { mutableStateOf(YearMonth.from(today)) }
     var picked by remember { mutableStateOf(today) }
     // Home leads here to a certain week, already open.
@@ -65,32 +66,28 @@ fun ClimbsScreen(state: AppState, today: LocalDate, navigator: Navigator) {
         listOfNotNull(state.summits.minOrNull()?.let(LocalDate::parse), focus.keys.minOrNull(), state.tasks.minOfOrNull { it.date }?.let(LocalDate::parse), today).min()
     }
 
-    Column(Modifier.fillMaxSize().background(P.bg).verticalScroll(rememberScrollState())) {
-        ScreenHeader("Climbs", if (state.summits.isEmpty()) "Finish every task of a day and it shows up here" else "Every day you reached the top")
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Figure("${state.streak(today)}", "day streak", Modifier.weight(1f))
-            Figure("${state.bestStreak()}", "best streak", Modifier.weight(1f))
-            Figure("${state.summits.size}", if (state.summits.size == 1) "day finished" else "days finished", Modifier.weight(1f))
-        }
+    Column(Modifier.fillMaxSize().background(P.bg).verticalScroll(rememberScrollState()).padding(contentPadding)) {
+        val streak = state.streak(today)
+        ScreenHeader("Climbs", if (streak > 0) "$streak-day streak" else if (state.summits.isEmpty()) "None finished yet" else "${state.summits.size} finished") { settings() }
         WeekLook(state, state.week(week, today), today, open, { open = it }) {
             // Tasks are kept for some weeks only, and without them there is nothing to look back on.
             Arrow(Icons.Back, "Earlier week", week > weekStart(maxOf(first, today.minusDays(TaskStore.KEEP_DAYS - 6)))) { week = week.minusDays(7) }
             Arrow(Icons.Forward, "Later week", week < weekStart(today)) { week = week.plusDays(7) }
         }
 
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 24.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)), style = Type.title, color = P.text)
+                Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)), style = Type.label.copy(fontWeight = FontWeight.SemiBold), color = P.text)
                 Text(
-                    (if (inMonth == 1) "1 day finished" else "$inMonth days finished") + if (focusInMonth > 0) " \u00B7 ${durationText(focusInMonth)} of focus" else "",
-                    style = Type.caption, color = P.textSecondary, modifier = Modifier.padding(top = 2.dp),
+                    (if (inMonth == 0) "No days finished" else if (inMonth == 1) "1 day finished" else "$inMonth days finished") + if (focusInMonth > 0) " \u00B7 ${durationText(focusInMonth)} of focus" else "",
+                    style = Type.caption, color = P.textSecondary,
                 )
             }
             Arrow(Icons.Back, "Earlier month", month > YearMonth.from(first)) { month = month.minusMonths(1) }
             Arrow(Icons.Forward, "Later month", month < YearMonth.from(today)) { month = month.plusMonths(1) }
         }
         // As wide as the pane on a phone; on a computer the circles would grow silly.
-        Column(Modifier.padding(horizontal = 12.dp).widthIn(max = 460.dp).fillMaxWidth()) {
+        Card(padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) { Column(Modifier.widthIn(max = if (M.desktop) 360.dp else 460.dp).fillMaxWidth().align(Alignment.CenterHorizontally)) {
             Row(Modifier.fillMaxWidth()) {
                 "MTWTFSS".forEach { Text("$it", style = Type.small, color = P.textTertiary, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = 6.dp)) }
             }
@@ -109,17 +106,13 @@ fun ClimbsScreen(state: AppState, today: LocalDate, navigator: Navigator) {
                     }
                 }
             }
-        }
+        } }
         DayDetail(state, picked, focus[picked] ?: 0, today)
-        VSpace(24.dp)
-    }
-}
-
-@Composable
-private fun Figure(number: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(P.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Text(number, style = Type.display, color = P.text)
-        Text(label, style = Type.small, color = P.textSecondary, maxLines = 1)
+        SectionTitle("All time", modifier = Modifier.padding(top = 22.dp, bottom = 9.dp))
+        Rows {
+            ValueRow("Best streak", state.bestStreak().let { if (it == 1) "1 day" else "$it days" })
+            ValueRow("Days finished", "${state.summits.size}")
+        }
     }
 }
 
@@ -128,7 +121,7 @@ private fun Arrow(icon: ImageVector, label: String, enabled: Boolean, onClick: (
     Box(
         Modifier.size(M.hit).alpha(if (enabled) 1f else 0.25f).clip(CircleShape).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = P.text, modifier = Modifier.size(22.dp)) }
+    ) { Icon(icon, label, tint = ink, modifier = Modifier.size(22.dp)) }
 }
 
 @Composable
@@ -148,7 +141,7 @@ private fun DayCircle(day: LocalDate, finished: Boolean, started: Boolean, isTod
     ) {
         Text(
             "${day.dayOfMonth}",
-            style = Type.caption.copy(fontWeight = if (finished || isToday) FontWeight.Bold else FontWeight.Normal),
+            style = Type.caption.copy(fontWeight = if (finished || isToday) FontWeight.SemiBold else FontWeight.Normal),
             color = if (finished) Color.Black else if (future) P.textTertiary else if (isToday) P.text else P.textSecondary,
         )
     }
@@ -157,8 +150,8 @@ private fun DayCircle(day: LocalDate, finished: Boolean, started: Boolean, isTod
 @Composable
 private fun DayDetail(state: AppState, day: LocalDate, focus: Int, today: LocalDate) {
     val tasks = state.listOn(day)
-    Column(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.surface).padding(16.dp)) {
-        Text(if (day == today) "Today" else day.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)), style = Type.body.copy(fontWeight = FontWeight.Bold), color = P.text)
+    Card(Modifier.padding(top = 12.dp)) {
+        Text(if (day == today) "Today" else day.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)), style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = P.text)
         val facts = buildList {
             if ("$day" in state.summits) add("Reached the top")
             else if (tasks.isNotEmpty()) add("${tasks.count { it.done }} of ${tasks.size} done")

@@ -81,15 +81,27 @@ fun WeekLook(state: AppState, week: Week, today: LocalDate, open: Boolean, onOpe
     val picture = rememberGraphicsLayer()
     var said by remember(week.start, open) { mutableStateOf<String?>(null) }
     val worth = week.tasksDone > 0
-    Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(P.surface).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 14.dp)) {
+    HeroCard { Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (today <= week.end) "This week" else if (today <= week.end.plusDays(7)) "Last week" else weekText(week.start),
-                style = Type.title, color = P.text, modifier = Modifier.weight(1f),
+                style = Type.title, color = P.onHero, modifier = Modifier.weight(1f),
             )
             arrows()
         }
-        Text(weekFacts(week), style = Type.caption, color = P.textSecondary, modifier = Modifier.padding(end = 12.dp))
+        Text(weekFacts(week), style = Type.caption, color = P.heroSoft, modifier = Modifier.padding(end = 12.dp))
+        Row(Modifier.padding(top = 16.dp, end = 12.dp).widthIn(max = 360.dp).fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.SpaceBetween) {
+            (0L..6L).forEach { i ->
+                val full = week.start.plusDays(i) in week.finished
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).then(if (full) Modifier.background(P.accent) else Modifier.border(1.4.dp, P.heroTrack, CircleShape)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (full) Icon(Icons.Check, null, tint = Color(0xFF2A160C), modifier = Modifier.size(18.dp))
+                    else Text("MTWTFSS"[i.toInt()].toString(), style = Type.small, color = P.heroSoft)
+                }
+            }
+        }
         AnimatedVisibility(open && worth) {
             Box(Modifier.padding(top = 14.dp, end = 12.dp).widthIn(max = 360.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))) {
                 WeekPicture(
@@ -103,7 +115,7 @@ fun WeekLook(state: AppState, week: Week, today: LocalDate, open: Boolean, onOpe
                 )
             }
         }
-        if (worth) Row(Modifier.padding(top = 12.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (worth) Row(Modifier.padding(top = 18.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!open) PillButton("Look back", primary = true) { onOpen(true) }
             else {
                 actions.forEachIndexed { i, action ->
@@ -114,8 +126,8 @@ fun WeekLook(state: AppState, week: Week, today: LocalDate, open: Boolean, onOpe
                 PillButton("Close", primary = false) { onOpen(false) }
             }
         }
-        said?.let { Text(it, style = Type.caption, color = P.textSecondary, modifier = Modifier.padding(top = 8.dp, end = 12.dp)) }
-    }
+        said?.let { Text(it, style = Type.caption, color = P.heroSoft, modifier = Modifier.padding(top = 8.dp, end = 12.dp)) }
+    } }
 }
 
 private const val PICTURE_WIDTH = 1080

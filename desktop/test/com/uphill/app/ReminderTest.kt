@@ -130,7 +130,7 @@ class ReminderTest {
         save("reminder")
         rule.onNodeWithText("Climbs").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("best streak").assertExists()
+        rule.onNodeWithText("Best streak").assertExists()
         save("climbs")
         TaskStore.save()
         val file = File(folder, "uphill.json")

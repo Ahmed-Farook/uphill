@@ -61,19 +61,19 @@ internal fun EventList(events: List<CalendarEvent>, day: LocalDate, now: Long?, 
     val coming = events.filter { now == null || !it.isOver(now) }
     val short = coming.take(EVENTS_SHOWN)
     Column(
-        Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 10.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp)).background(P.surface).animateContentSize()
+        Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(CARD_CORNER)).background(P.surface).animateContentSize()
             // The button at the end brings enough room of its own.
-            .padding(top = if (M.desktop) 8.dp else 10.dp, bottom = if (events.size > short.size) 2.dp else if (M.desktop) 8.dp else 10.dp),
+            .padding(top = if (M.desktop) 10.dp else 13.dp, bottom = if (events.size > short.size) 2.dp else if (M.desktop) 10.dp else 13.dp),
     ) {
         if (short.isEmpty() && !whole) {
-            Text("Nothing more on your calendar today", style = Type.caption, color = P.textSecondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp))
+            Text("Nothing more on your calendar today", style = Type.caption, color = P.textSecondary, modifier = Modifier.padding(horizontal = 18.dp, vertical = 5.dp))
         }
         (if (whole) events else short).forEach { event ->
             val over = now != null && event.isOver(now)
             val current = now != null && event.isNow(now)
             Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 16.dp, vertical = if (M.desktop) 4.dp else 5.dp).semantics(mergeDescendants = true) {},
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 18.dp, vertical = if (M.desktop) 4.dp else 5.dp).semantics(mergeDescendants = true) {},
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(if (current) P.accent else P.surfaceStrong))

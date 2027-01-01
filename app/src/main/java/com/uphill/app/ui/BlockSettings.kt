@@ -75,12 +75,12 @@ fun BlockSettings(running: Boolean) {
     }
 
     var picking by remember { mutableStateOf(false) }
-    Group("Block apps", if (choice.on) "Only while the timer runs. A pause or a break opens them again." else "Keep distracting apps closed while you focus.") {
+    Fold("Block apps", if (choice.on && choice.apps.isNotEmpty()) count(choice.apps.size) else "Off", if (choice.on) "Only while the timer runs. A pause or a break opens them again." else "Keep distracting apps closed while you focus.") {
         Segmented(listOf(false, true), choice.on, { if (it) "On" else "Off" }, { on ->
             Blocking.choose(context, choice.copy(on = on))
             if (on && choice.apps.isEmpty()) picking = true
         })
-        if (!choice.on) return@Group
+        if (!choice.on) return@Fold
         VSpace(8.dp)
         SecondaryButton(if (choice.apps.isEmpty()) "Choose apps" else "${count(choice.apps.size)} chosen") { picking = true }
         if (choice.apps.isNotEmpty() && !ready) Permissions(sees, covers)
@@ -97,8 +97,8 @@ private fun count(n: Int) = if (n == 1) "1 app" else "$n apps"
 @Composable
 private fun Permissions(sees: Boolean, covers: Boolean) {
     val context = LocalContext.current
-    Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Your phone has to allow this first", style = Type.body.copy(fontWeight = FontWeight.Bold), color = P.text)
+    Column(Modifier.padding(top = 18.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Your phone has to allow this first", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = P.text)
         Permission("Usage access", "To see which app is open. Uphill only looks during a session, and it stays on this phone.", sees) {
             context.open(Settings.ACTION_USAGE_ACCESS_SETTINGS)
         }
@@ -137,7 +137,7 @@ private fun AppPicker(choice: Blocked, onClose: (Set<String>) -> Unit) {
     }
     fun close() = onClose(if (apps == null) choice.apps else picked)
     Dialog(onDismissRequest = ::close) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(P.bg).padding(vertical = 20.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(CARD_CORNER)).background(P.surface).padding(vertical = 20.dp)) {
             Text("Block while you focus", style = Type.title, color = P.text, modifier = Modifier.padding(horizontal = 20.dp))
             val (tempting, others) = apps.orEmpty().partition { it.tempting }
             LazyColumn(Modifier.padding(vertical = 12.dp).weight(1f, fill = false).heightIn(max = 460.dp)) {

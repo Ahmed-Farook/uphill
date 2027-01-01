@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.assertIsFocused
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
@@ -87,6 +90,7 @@ class DetailsTest {
                 }
             }
         }
+        rule.onNodeWithText("Live wallpaper").performClick(); rule.onNodeWithText("Quick add").performClick()
         rule.onNodeWithText(QUICK_KEYS[1]).performClick()
         rule.waitForIdle()
         assertEquals(2, TaskStore.state.value.settings.quickKeys)
@@ -134,9 +138,10 @@ class DetailsTest {
     @Test fun typesADayAndTime() {
         open()
         val navigator = Navigator()
-        show(360, 900, phone = true, navigator)
+        show(360, 760, phone = true, navigator)
         val field = rule.onNode(hasSetTextAction())
-        fun openField() { rule.onNodeWithText("Add a task").performClick(); rule.waitForIdle(); field.assertIsFocused() }
+        fun openField() { rule.onNodeWithText("Add").performClick(); rule.waitForIdle(); field.assertIsFocused() }
+        fun close() { rule.onNodeWithText("Close").performClick(); rule.waitForIdle() }
         openField()
         field.performTextInput("gym tomorrow 6pm")
         rule.onNodeWithText("Tomorrow \u00B7 6:00 PM").assertExists(); save("quick-phone")
@@ -154,7 +159,7 @@ class DetailsTest {
         field.performTextInput("Dentist in 9 days"); field.performImeAction(); rule.waitForIdle()
         field.performTextInput("Pay rent in 2 weeks 9am"); field.performImeAction(); rule.waitForIdle()
         TaskStore.setSteps(task("Dentist").id) { listOf(Step("Bring the card")) }
-        rule.onNodeWithText("Later").performClick(); rule.waitForIdle()
+        close(); rule.onNodeWithText("Later").performClick(); rule.waitForIdle()
         assertEquals(LIST_LATER, navigator.list)
         assertEquals("what repeats is not listed day by day", listOf("Dentist", "Pay rent"), TaskStore.state.value.later(today.plusDays(1)).map { it.title })
         rule.onNodeWithText("Bring the card").assertExists()
@@ -162,7 +167,7 @@ class DetailsTest {
         rule.onNode(hasSetTextAction()).performImeAction(); rule.waitForIdle()
         assertEquals("${today.plusDays(2)}", task("Call home").date)
 
-        TaskStore.setDailyCap(3); rule.onNodeWithText("Tomorrow").performClick(); rule.waitForIdle() // Gym and Read
+        close(); TaskStore.setDailyCap(3); rule.onNodeWithText("Tomorrow").performClick(); rule.waitForIdle() // Gym and Read
         openField(); field.performTextInput("One"); rule.onNode(hasSetTextAction()).performImeAction(); rule.waitForIdle()
         rule.onNodeWithText("Tomorrow's hill is full.").assertExists()
         rule.onNodeWithText("Later").performClick(); rule.waitForIdle()
@@ -170,20 +175,21 @@ class DetailsTest {
         rule.onNodeWithText("Tomorrow is full, with 3 tasks.").assertExists()
         rule.onNode(hasSetTextAction()).performImeAction(); rule.waitForIdle()
         assertTrue(TaskStore.state.value.tasks.none { it.title == "Two" })
+        TaskStore.stopRepeat(task("Read").id)
     }
 
     @Test fun addButtonAndWeights() {
         open()
         val navigator = Navigator()
-        show(360, 900, phone = true, navigator)
+        show(360, 760, phone = true, navigator)
         val field = rule.onNode(hasSetTextAction())
         save("add-closed")
         field.assertDoesNotExist()
-        rule.onNodeWithText("Add a task").performClick(); rule.waitForIdle()
-        field.assertIsFocused()
+        rule.onNodeWithText("Add").performClick(); rule.waitForIdle()
+        field.assertIsFocused() // without a second tap
         field.performTextInput("Buy milk")
         rule.onNodeWithText("Heavy").performClick(); save("add-open")
-        rule.onNodeWithText("Add").performClick(); rule.waitForIdle()
+        rule.onAllNodesWithText("Add")[1].performClick(); rule.waitForIdle()
         assertEquals(Weight.HEAVY, task("Buy milk").weight)
         field.assertIsFocused() // ready for the next one, which starts at Medium again
         field.performTextInput("Read"); field.performImeAction(); rule.waitForIdle()
@@ -192,20 +198,78 @@ class DetailsTest {
         rule.onNodeWithText("Close").performClick(); rule.waitForIdle()
         field.assertDoesNotExist()
 
-        // A menu or a shortcut goes straight to the field, from any tab.
+        // From another tab it adds to today and stays there; a menu or a shortcut goes to Home.
         navigator.tab = 1; rule.waitForIdle()
+        navigator.adding = true; rule.waitForIdle()
+        field.assertIsFocused(); field.performImeAction(); rule.waitForIdle()
+        assertEquals(1, navigator.tab)
         navigator.newTask(); rule.waitForIdle()
-        rule.waitUntil(3_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
-        field.performImeAction(); rule.waitForIdle()
-        rule.onNodeWithText("Add a task").assertExists()
+        field.assertIsFocused(); field.performImeAction(); rule.waitForIdle()
+        assertEquals(0, navigator.tab)
 
-        // Full, and then not: the field does not come back by itself.
+        // The last one that fits closes it. After that it can still add to another day.
         TaskStore.setDailyCap(3); rule.waitForIdle()
-        rule.onNodeWithText("Add a task").performClick(); rule.waitForIdle()
-        listOf("Three").forEach { field.performTextInput(it); field.performImeAction(); rule.waitForIdle() }
-        rule.onNodeWithText("Today's hill is full. Finish these first.").assertExists()
-        TaskStore.delete(task("Three").id); rule.waitForIdle()
+        rule.onNodeWithText("Add").performClick(); rule.waitForIdle()
+        field.performTextInput("Three"); field.performImeAction(); rule.waitForIdle()
         field.assertDoesNotExist()
+        rule.onNodeWithText("Today's hill is full. Finish these first.").assertExists()
+        rule.onNodeWithText("Add").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Today is full. Say another day, like \u201CFriday\u201D.").assertExists()
+        field.performTextInput("Four tomorrow"); field.performImeAction(); rule.waitForIdle()
+        assertEquals("${today.plusDays(1)}", task("Four").date)
+    }
+
+    /** On a phone the circle ticks, and the rest of the row opens the task's own page. */
+    @Test fun aTasksOwnPage() {
+        open()
+        TaskStore.add("Finish the slides", Weight.HEAVY)
+        val navigator = Navigator()
+        show(390, 760, phone = true, navigator)
+        rule.onNodeWithText("Finish the slides").performClick(); rule.waitForIdle()
+        assertTrue(!task("Finish the slides").done)
+        rule.onNodeWithContentDescription("Note").performTextInput("Ask Lena")
+        rule.onNodeWithContentDescription("New step").performTextInput("Pictures"); rule.onNodeWithContentDescription("New step").performImeAction()
+        rule.waitForIdle(); save("page-open")
+        rule.onNodeWithContentDescription("Mark as done").performClick(); rule.waitForIdle()
+        assertTrue(task("Finish the slides").done)
+        rule.onNodeWithContentDescription("Mark as not done").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Back").performClick(); rule.waitForIdle()
+        assertEquals("Ask Lena" to listOf("Pictures"), task("Finish the slides").let { it.note to it.steps.map { s -> s.text } })
+        rule.onNodeWithContentDescription("Not done").performClick(); rule.waitForIdle()
+        assertTrue(task("Finish the slides").done)
+        TaskStore.toggle(task("Finish the slides").id)
+        rule.onNodeWithText("Finish the slides").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Start focus").performClick(); rule.waitForIdle()
+        assertEquals(1, navigator.tab); rule.onNodeWithText("Work on").assertExists()
+        rule.runOnIdle { navigator.edit(task("Finish the slides").id) }; rule.waitForIdle()
+        rule.onNodeWithText("Delete").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(null, navigator.opened)
+    }
+
+    /** To look at: every screen, in both themes. */
+    @Test fun everyScreen() {
+        open()
+        TaskStore.add("Finish the slides", Weight.HEAVY, time = 14 * 60); TaskStore.add("Water the plants", Weight.LIGHT); TaskStore.add("Morning walk", Weight.MEDIUM, days = Repeat.EVERY_DAY)
+        TaskStore.toggle(task("Morning walk").id)
+        TaskStore.setNote(task("Finish the slides").id, "Ask Lena for the sales numbers."); TaskStore.setSteps(task("Finish the slides").id) { listOf(Step("Pick the pictures", true), Step("Write the last page")) }
+        val navigator = Navigator()
+        var phone by mutableStateOf(true)
+        rule.setContent {
+            val state by TaskStore.state.collectAsState()
+            val shown = state.copy(summits = (1L..9L).map { "${today.minusDays(it)}" }.toSet())
+            Box((if (phone) Modifier.requiredSize(390.dp, 768.dp) else Modifier.requiredSize(1024.dp, 740.dp)).testTag("app")) {
+                UphillTheme(state.settings.theme, desktop = !phone) { App(shown, "1.19.0", allowTwoPane = !phone, navigator = navigator) }
+            }
+        }
+        for (kind in listOf("phone", "computer")) for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            rule.runOnIdle { phone = kind == "phone"; TaskStore.setTheme(theme); navigator.tab = 0 }
+            val name = "look-$kind-${theme.name.lowercase()}"
+            save("$name-1home")
+            rule.runOnIdle { navigator.adding = true }; save("$name-2add"); rule.runOnIdle { navigator.adding = false }
+            if (phone) { rule.runOnIdle { navigator.opened = task("Finish the slides").id }; save("$name-3task"); rule.runOnIdle { navigator.opened = null } }
+            listOf(1 to "4focus", 2 to "5climbs", 3 to "6settings").forEach { (tab, file) -> rule.runOnIdle { navigator.tab = tab }; save("$name-$file") }
+        }
+        rule.runOnIdle { TaskStore.stopRepeat(task("Morning walk").id) }
     }
 
     /** To look at: heavier is bolder, and what is done is not. */
@@ -246,7 +310,7 @@ class DetailsTest {
         TaskStore.setSteps(task("Finish the slides").id) { listOf(Step("Outline", true), Step("Charts"), Step("A rather long step that will need to go on to a second line to fit")) }
         TaskStore.add("Read", Weight.LIGHT)
         show(320, 760, phone = true); save("details-narrow")
-        rule.onAllNodesWithContentDescription("More")[0].performClick(); save("details-phone-open")
+        rule.onNodeWithText("Finish the slides").performClick(); save("details-phone-open")
     }
 
     @Test fun repeatsWithItsSteps() {
@@ -267,6 +331,6 @@ class DetailsTest {
         }
         val both = s.merge(old)
         assertEquals("Tidy" to listOf(true, false), both.tasksOn(today).single().let { it.title to it.steps.map { step -> step.done } })
-        assertEquals("Tidy" to "Cloths under the sink", both.repeats.single().let { it.title to it.note })
+        assertEquals("Tidy" to "Cloths under the sink", both.repeats.single { it.id == s.repeatOf(task("Clean"))!!.id }.let { it.title to it.note })
     }
 }

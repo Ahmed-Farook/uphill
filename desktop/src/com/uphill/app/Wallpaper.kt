@@ -21,7 +21,7 @@ import com.uphill.app.platform.WindowsDesktop
 import com.uphill.app.scene.SceneAnimator
 import com.uphill.app.scene.SceneModel
 import com.uphill.app.scene.SceneRenderer
-import com.uphill.app.ui.Group
+import com.uphill.app.ui.Fold
 import com.uphill.app.ui.PrimaryButton
 import com.uphill.app.ui.SecondaryButton
 import com.uphill.app.ui.Segmented
@@ -241,8 +241,8 @@ private class Picture(val width: Int, val height: Int) {
 /** The computer-only part of Settings. */
 @Composable
 fun WallpaperSettings(on: Boolean, lockScreen: Boolean) {
-    Group(
-        "Live wallpaper",
+    Fold(
+        "Live wallpaper", if (on) "On" else "Off",
         if (on && refused) "Your desktop isn't taking the wallpaper yet. Uphill keeps trying."
         else if (on && !IS_MAC) "Closing the window keeps the wallpaper going, with an icon near the clock. To stop it, turn it off here, or right-click the icon and choose Quit."
         else if (on) "Closing the window keeps the wallpaper going; quitting Uphill stops it. To have it back after a restart, " +
@@ -259,7 +259,7 @@ fun WallpaperSettings(on: Boolean, lockScreen: Boolean) {
         var starts by remember { mutableStateOf<Boolean?>(null) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) { starts = withContext(Dispatchers.IO) { WindowsDesktop.Startup.isOn() } }
-        Group("Open with Windows", "Brings the wallpaper back by itself after a restart, without opening the window.") {
+        Fold("Open with Windows", if (starts == true) "On" else "Off", "Brings the wallpaper back by itself after a restart, without opening the window.") {
             Segmented(listOf(false, true), starts, { if (it == true) "On" else "Off" }, {
                 starts = it
                 scope.launch(Dispatchers.IO) { WindowsDesktop.Startup.set(it == true) }
@@ -267,8 +267,8 @@ fun WallpaperSettings(on: Boolean, lockScreen: Boolean) {
         }
     }
     if (on && IS_MAC) {
-        Group(
-            "Lock screen",
+        Fold(
+            "Lock screen", if (lockScreen) "On" else "Off",
             "Shows the climb there too, as a still picture that follows your progress. This replaces your Mac's own wallpaper; " +
                 "turning it off puts your picture back.",
         ) {

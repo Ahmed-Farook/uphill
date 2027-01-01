@@ -1,6 +1,11 @@
 package com.uphill.app.ui
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.IndicationNodeFactory
@@ -16,12 +21,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -42,8 +58,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -51,8 +74,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,13 +95,15 @@ import kotlinx.coroutines.launch
 // ---------------------------------------------------------------- tokens
 
 /**
- * A monochrome system in the spirit of Uber's: black and white, a few greys, strong type.
- * The only colour is the scene's amber, used for progress.
+ * Everything takes its colour from the scene: the brown of the hill, the amber of the sun, and paper.
+ * The page is tinted and what lies on it is lighter, so nothing needs a border.
  */
 @Immutable
 data class Palette(
     val bg: Color,
+    /** A card on the page. */
     val surface: Color,
+    /** A button or a field on a card. */
     val surfaceStrong: Color,
     val text: Color,
     val textSecondary: Color,
@@ -82,26 +111,31 @@ data class Palette(
     val divider: Color,
     val primary: Color,
     val onPrimary: Color,
+    /** The one dark card of a screen, for what matters now. */
+    val hero: Color,
+    val onHero: Color,
+    val heroSoft: Color,
+    val heroTrack: Color,
     val accent: Color = Color(0xFFF2A33A),
+    /** The accent where it has to be read. */
+    val accentText: Color,
     val dark: Boolean,
 )
 
 private val Light = Palette(
-    bg = Color(0xFFFFFFFF), surface = Color(0xFFF3F3F3), surfaceStrong = Color(0xFFE2E2E2),
-    text = Color(0xFF000000), textSecondary = Color(0xFF5E5E5E), textTertiary = Color(0xFF9E9E9E),
-    divider = Color(0xFFEAEAEA), primary = Color(0xFF000000), onPrimary = Color(0xFFFFFFFF), dark = false,
+    bg = Color(0xFFF2E6D8), surface = Color(0xFFFFFBF5), surfaceStrong = Color(0xFFF2E6D8),
+    text = Color(0xFF2A160C), textSecondary = Color(0xFF735C4B), textTertiary = Color(0xFFA48D7B),
+    divider = Color(0xFFEFE3D5), primary = Color(0xFF3A1C0E), onPrimary = Color(0xFFFFF6EA),
+    hero = Color(0xFF3A1C0E), onHero = Color(0xFFFFF6EA), heroSoft = Color(0xFFCDB29C), heroTrack = Color(0xFF6A4633),
+    accentText = Color(0xFF9A5208), dark = false,
 )
 
 private val Dark = Palette(
-    bg = Color(0xFF000000), surface = Color(0xFF161616), surfaceStrong = Color(0xFF2A2A2A),
-    text = Color(0xFFFFFFFF), textSecondary = Color(0xFFAFAFAF), textTertiary = Color(0xFF6E6E6E),
-    divider = Color(0xFF1F1F1F), primary = Color(0xFFFFFFFF), onPrimary = Color(0xFF000000), dark = true,
-)
-
-/** A window is seen beside others, so it sits a step above pure black. */
-private val DesktopDark = Dark.copy(
-    bg = Color(0xFF121212), surface = Color(0xFF1E1E1E), surfaceStrong = Color(0xFF323232),
-    textSecondary = Color(0xFFA6A6A6), textTertiary = Color(0xFF7A7A7A), divider = Color(0xFF232323),
+    bg = Color(0xFF150D08), surface = Color(0xFF251912), surfaceStrong = Color(0xFF38281E),
+    text = Color(0xFFF7EBDD), textSecondary = Color(0xFFB39C89), textTertiary = Color(0xFF87705F),
+    divider = Color(0xFF35261C), primary = Color(0xFFF2A33A), onPrimary = Color(0xFF2A160C),
+    hero = Color(0xFF4B2A17), onHero = Color(0xFFFFF6EA), heroSoft = Color(0xFFD3B9A4), heroTrack = Color(0xFF77533D),
+    accentText = Color(0xFFF2A33A), dark = true,
 )
 
 val LocalPalette = staticCompositionLocalOf { Light }
@@ -115,21 +149,21 @@ data class TypeScale(
 )
 
 private val PhoneType = TypeScale(
-    display = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp, lineHeight = 40.sp),
-    title = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-    body = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.1).sp),
+    display = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.7).sp, lineHeight = 38.sp),
+    title = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp),
+    body = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Normal),
     caption = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal),
     small = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-    label = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp),
+    label = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
 )
 
 private val DesktopType = TypeScale(
-    display = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, lineHeight = 36.sp),
+    display = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.6).sp, lineHeight = 34.sp),
     title = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp),
-    body = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.1).sp),
+    body = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal),
     caption = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp),
     small = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal),
-    label = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+    label = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
 )
 
 /** Sizes that depend on whether a finger or a pointer is doing the pressing. */
@@ -139,18 +173,18 @@ data class Metrics(
     val button: Dp, val segment: Dp, val field: Dp, val fieldButton: Dp,
     val check: Dp, val hit: Dp, val rowPadding: Dp, val corner: Dp,
 ) {
-    /** Where a row's text starts, so dividers can line up with it. */
-    val textStart: Dp get() = 20.dp + check + 16.dp
+    /** Where a task's text starts within its card. */
+    val textStart: Dp get() = 18.dp + check + 14.dp
 }
 
 private val PhoneMetrics = Metrics(
-    desktop = false, button = 56.dp, segment = 40.dp, field = 60.dp, fieldButton = 40.dp,
-    check = 24.dp, hit = 44.dp, rowPadding = 12.dp, corner = 12.dp,
+    desktop = false, button = 52.dp, segment = 40.dp, field = 56.dp, fieldButton = 40.dp,
+    check = 24.dp, hit = 44.dp, rowPadding = 11.dp, corner = 14.dp,
 )
 
 private val DesktopMetrics = Metrics(
-    desktop = true, button = 42.dp, segment = 32.dp, field = 50.dp, fieldButton = 32.dp,
-    check = 22.dp, hit = 34.dp, rowPadding = 12.dp, corner = 10.dp,
+    desktop = true, button = 40.dp, segment = 32.dp, field = 46.dp, fieldButton = 32.dp,
+    check = 21.dp, hit = 34.dp, rowPadding = 9.dp, corner = 12.dp,
 )
 
 private val LocalType = staticCompositionLocalOf { PhoneType }
@@ -163,11 +197,7 @@ val M: Metrics @Composable get() = LocalMetrics.current
 @Composable
 fun UphillTheme(mode: ThemeMode = ThemeMode.SYSTEM, desktop: Boolean = false, content: @Composable () -> Unit) {
     val dark = if (mode == ThemeMode.SYSTEM) isSystemInDarkTheme() else mode == ThemeMode.DARK
-    val palette = when {
-        !dark -> Light
-        desktop -> DesktopDark
-        else -> Dark
-    }
+    val palette = if (dark) Dark else Light
     val scheme = if (palette.dark) {
         darkColorScheme(primary = palette.primary, onPrimary = palette.onPrimary, background = palette.bg, surface = palette.bg, onSurface = palette.text)
     } else {
@@ -228,6 +258,12 @@ private fun icon(name: String, d: String): ImageVector =
         .addPath(PathParser().parsePathString(d).toNodes(), fill = SolidColor(Color.Black))
         .build()
 
+private fun line(name: String, d: String): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
+        PathParser().parsePathString(d).toNodes(), stroke = SolidColor(Color.Black), strokeLineWidth = 1.7f,
+        strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+    ).build()
+
 object Icons {
     val Home = icon("home", "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z")
     val Timer = icon(
@@ -238,6 +274,16 @@ object Icons {
         "tune",
         "M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L21,5h-4L17,3h-2v6z",
     )
+    val HomeLine = line("home_line", "M4,11.2L12,4.5l8,6.7V19a1.5,1.5 0 0,1 -1.5,1.5h-13A1.5,1.5 0 0,1 4,19z")
+    val TimerLine = line("timer_line", "M4.4,13.2a7.6,7.6 0 1,0 15.2,0a7.6,7.6 0 1,0 -15.2,0M12,9v4.2M9.6,2.8h4.8")
+    val FlagLine = line("flag_line", "M6,21V4M6,4.6h11.6l-2.3,4 2.3,4H6")
+    val HomeFull = icon("home_full", "M3.3,10.6a1,1 0 0,1 0.36,-0.77l7.7,-6.4a1,1 0 0,1 1.28,0l7.7,6.4a1,1 0 0,1 0.36,0.77V19a2.2,2.2 0 0,1 -2.2,2.2h-13A2.2,2.2 0 0,1 3.3,19z")
+    val FlagFull = icon("flag_full", "M6,3.1c0.5,0 0.9,0.3 0.9,0.75h10.9c0.7,0 1.1,0.7 0.77,1.3L16.5,8.6l2.07,3.5c0.34,0.6 -0.08,1.3 -0.77,1.3H6.9V21a0.9,0.9 0 0,1 -1.8,0V4c0,-0.5 0.4,-0.9 0.9,-0.9z")
+    val TimerFull = ImageVector.Builder("timer_full", 24.dp, 24.dp, 24f, 24f).addPath(
+        PathParser().parsePathString("M9.6,2h4.8a0.85,0.85 0 0,1 0,1.7H9.6a0.85,0.85 0 0,1 0,-1.7zM12,4.8a8.4,8.4 0 1,1 0,16.8 8.4,8.4 0 0,1 0,-16.8zM12,8.1a0.9,0.9 0 0,0 -0.9,0.9v4.2a0.9,0.9 0 0,0 1.8,0V9a0.9,0.9 0 0,0 -0.9,-0.9z").toNodes(),
+        pathFillType = PathFillType.EvenOdd, fill = SolidColor(Color.Black),
+    ).build()
+    val Options = line("options", "M4,7.5h8.9M17.5,7.5H20M4,16.5h2.5M11.1,16.5H20M12.9,7.5a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0M6.5,16.5a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0")
     val Check = icon("check", "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z")
     val Close = icon("close", "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")
     val Add = icon("add", "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")
@@ -289,56 +335,150 @@ fun SceneView(state: AppState, modifier: Modifier = Modifier, hour: Float? = nul
 /** The scene as a rounded hero card. */
 @Composable
 fun SceneCard(state: AppState, modifier: Modifier = Modifier, hour: Float? = null, overlay: @Composable BoxScope.() -> Unit = {}) {
-    Box(modifier.clip(RoundedCornerShape(20.dp))) {
+    Box(modifier.clip(RoundedCornerShape(CARD_CORNER))) {
         SceneView(state, Modifier.matchParentSize(), hour)
         overlay()
     }
 }
 
-// ---------------------------------------------------------------- components
+// ---------------------------------------------------------------- what things lie on
+
+val CARD_CORNER = 26.dp
+
+/** What a control lies on decides its colours: the tinted page, a light card, or the dark one. */
+enum class Ground { PAGE, CARD, HERO }
+
+val LocalGround = staticCompositionLocalOf { Ground.PAGE }
+
+/** The fill of buttons and fields that don't stand out. */
+val well: Color @Composable get() = when (LocalGround.current) { Ground.PAGE -> P.surface; Ground.CARD -> P.surfaceStrong; Ground.HERO -> P.onHero.copy(alpha = 0.1f) }
+val ink: Color @Composable get() = if (LocalGround.current == Ground.HERO) P.onHero else P.text
+val softInk: Color @Composable get() = if (LocalGround.current == Ground.HERO) P.heroSoft else P.textSecondary
+private val strong: Color @Composable get() = if (LocalGround.current == Ground.HERO) P.onHero else P.primary
+private val onStrong: Color @Composable get() = if (LocalGround.current == Ground.HERO) P.hero else P.onPrimary
 
 @Composable
+fun On(ground: Ground, content: @Composable () -> Unit) = CompositionLocalProvider(LocalGround provides ground, content = content)
+
+@Composable
+fun Card(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(18.dp), content: @Composable ColumnScope.() -> Unit) = On(Ground.CARD) {
+    Column(modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(CARD_CORNER)).background(P.surface).padding(padding), content = content)
+}
+
+/** The one dark card of a screen. */
+@Composable
+fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = On(Ground.HERO) {
+    Column(modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(CARD_CORNER)).background(P.hero), content = content)
+}
+
+/** Several rows in one card, each with a thin line above it; the first one's is out of sight. */
+@Composable
+fun Rows(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Card(modifier, PaddingValues(0.dp)) {
+    Column(Modifier.offset(y = (-1).dp), content = content)
+}
+
+@Composable
+fun Modifier.lineAbove(): Modifier {
+    val color = P.divider
+    return drawBehind { drawRect(color, Offset(18.dp.toPx(), 0f), Size(size.width - 36.dp.toPx(), 1.dp.toPx())) }
+}
+
+/** One row of [Rows]. */
+@Composable
+fun LineRow(title: String, modifier: Modifier = Modifier, note: String? = null, trailing: @Composable RowScope.() -> Unit) = Row(
+    Modifier.fillMaxWidth().lineAbove().then(modifier).heightIn(min = if (M.desktop) 46.dp else 56.dp).padding(horizontal = 18.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    Column(Modifier.weight(1f)) {
+        Text(title, style = Type.body, color = P.text)
+        if (note != null) Text(note, style = Type.caption, color = P.textSecondary)
+    }
+    trailing()
+}
+
+@Composable
+fun ValueRow(title: String, value: String) = LineRow(title) { Text(value, style = Type.body, color = P.textSecondary) }
+
+/** A row with what is chosen now, which unfolds to change it. [about] explains it, only there. */
+@Composable
+fun Fold(title: String, value: String = "", about: String? = null, note: String? = null, startOpen: Boolean = false, edges: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(startOpen) }
+    LaunchedEffect(startOpen) { if (startOpen) open = true }
+    Column {
+        LineRow(title, Modifier.clickable(role = Role.Button) { open = !open }.semantics { stateDescription = if (open) "Open" else "Closed" }, note) {
+            if (value.isNotEmpty()) Text(value, style = Type.body, color = P.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 190.dp))
+            Icon(Icons.Forward, null, tint = P.textTertiary, modifier = Modifier.size(20.dp).rotate(animateFloatAsState(if (open) 90f else 0f, tween(160)).value))
+        }
+        AnimatedVisibility(open) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = if (edges) 18.dp else 0.dp).padding(top = 4.dp, bottom = 18.dp)) {
+                content()
+                if (about != null) Text(about, style = Type.caption, color = P.textSecondary, modifier = Modifier.padding(horizontal = if (edges) 0.dp else 18.dp).padding(top = 12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) = LineRow(title, Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange)) {
+    val place by animateFloatAsState(if (on) 1f else 0f, tween(160))
+    Box(Modifier.size(46.dp, 28.dp).clip(CircleShape).background(if (on) P.primary else P.textTertiary).padding(3.dp)) {
+        Box(Modifier.offset(x = 18.dp * place).size(22.dp).clip(CircleShape).background(if (on) P.onPrimary else P.surface))
+    }
+}
+
+/** A round button on the page, for what belongs to the whole screen. */
+@Composable
+fun RoundButton(icon: ImageVector, label: String, filled: Boolean = false, onClick: () -> Unit) = Box(
+    Modifier.size(if (M.desktop) 40.dp else 46.dp).clip(CircleShape).background(if (filled) P.primary else P.surface).clickable(role = Role.Button, onClick = onClick),
+    contentAlignment = Alignment.Center,
+) { Icon(icon, label, tint = if (filled) P.onPrimary else P.text, modifier = Modifier.size(if (M.desktop) 19.dp else 22.dp)) }
+
+// ---------------------------------------------------------------- components
+
+/** The name of a screen, and in the same size but softer the one thing to know about it. */
+@Composable
 fun ScreenHeader(title: String, subtitle: String? = null, trailing: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
-        Column(Modifier.weight(1f)) {
+    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = if (M.desktop) 18.dp else 14.dp, bottom = 18.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = Type.display, color = P.text)
-            if (subtitle != null) Text(subtitle, style = Type.caption, color = P.textSecondary, modifier = Modifier.padding(top = 2.dp))
+            if (subtitle != null) Text(subtitle, style = Type.display.copy(fontWeight = FontWeight.Light), color = P.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         trailing()
     }
 }
 
+/** The small heading of a card. */
 @Composable
 fun SectionTitle(title: String, trailing: String? = null, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = Type.title, color = P.text, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, style = Type.caption, color = P.textSecondary)
+    Row(modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = Type.label.copy(fontWeight = FontWeight.SemiBold), color = P.text, modifier = Modifier.weight(1f))
+        if (trailing != null) Text(trailing, style = Type.label.copy(fontWeight = FontWeight.Normal), color = P.textSecondary)
     }
 }
 
-/** Full-width primary button: solid black (white in dark mode), like Uber's. */
+/** Full-width primary button. */
 @Composable
 fun PrimaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier
             .fillMaxWidth()
             .height(M.button)
-            .clip(RoundedCornerShape(M.corner))
-            .background(if (enabled) P.primary else P.surfaceStrong)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clip(CircleShape)
+            .background(if (enabled) strong else well)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = Type.body.copy(fontWeight = FontWeight.Bold), color = if (enabled) P.onPrimary else P.textTertiary)
+        Text(label, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = if (enabled) onStrong else softInk)
     }
 }
 
 @Composable
 fun SecondaryButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.fillMaxWidth().height(M.button).clip(RoundedCornerShape(M.corner)).background(P.surface).clickable(onClick = onClick),
+        modifier.fillMaxWidth().height(M.button).clip(CircleShape).background(well).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = Type.body.copy(fontWeight = FontWeight.Bold), color = P.text)
+        Text(label, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = ink)
     }
 }
 
@@ -347,35 +487,33 @@ fun SecondaryButton(label: String, modifier: Modifier = Modifier, onClick: () ->
 fun PillButton(label: String, primary: Boolean, onClick: () -> Unit) {
     Text(
         label,
-        style = Type.label,
-        color = if (primary) P.onPrimary else P.text,
+        style = Type.label.copy(fontWeight = FontWeight.SemiBold),
+        color = if (primary) onStrong else ink,
+        maxLines = 1,
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (primary) P.primary else P.surfaceStrong)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = if (M.desktop) 6.dp else 9.dp),
+            .clip(CircleShape)
+            .background(if (primary) strong else well)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = if (M.desktop) 7.dp else 10.dp),
     )
 }
 
-/** Segmented control: a grey track with the selected option raised on a white (or dark) thumb. */
+/** A few choices side by side, each a pill; longer words get more of the room. */
 @Composable
-fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, track: Color = P.surface, thumb: Color = if (P.dark) P.surfaceStrong else Color.White) {
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(M.corner)).background(track).padding(if (M.desktop) 3.dp else 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         options.forEach { o ->
             val on = o == selected
             Box(
                 Modifier
-                    .weight(1f)
+                    .weight(label(o).length + 4f)
                     .height(M.segment)
-                    .clip(RoundedCornerShape(M.corner - 3.dp))
-                    .background(if (on) thumb else Color.Transparent)
-                    .clickable { onSelect(o) },
+                    .clip(CircleShape)
+                    .background(animateColorAsState(if (on) strong else well, tween(140)).value)
+                    .selectable(on, role = Role.RadioButton) { onSelect(o) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label(o), style = Type.label, color = if (on) P.text else P.textSecondary)
+                Text(label(o), style = Type.label.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) onStrong else ink, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -386,19 +524,21 @@ fun IconBadge(icon: ImageVector, filled: Boolean, size: Dp = 40.dp, description:
     Box(
         Modifier
             .size(size)
-            .clip(RoundedCornerShape(50))
-            .background(if (filled) P.primary else P.surface)
+            .clip(CircleShape)
+            .background(if (filled) strong else well)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, tint = if (filled) P.onPrimary else P.text, modifier = Modifier.size(size * 0.6f))
+        Icon(icon, description, tint = if (filled) onStrong else ink, modifier = Modifier.size(size * 0.6f))
     }
 }
 
 @Composable
-fun Divider(start: Dp = 20.dp) {
-    Box(Modifier.fillMaxWidth().padding(start = start, end = if (M.desktop) 20.dp else 0.dp).height(1.dp).background(P.divider))
-}
-
-@Composable
 fun VSpace(h: Dp) = Spacer(Modifier.height(h))
+
+/** For labels that share one line with others: very large text stops growing at [most], or the last would be cut off. */
+@Composable
+fun AtMost(most: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(most)), content = content)
+}

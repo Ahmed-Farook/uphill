@@ -52,7 +52,7 @@ fun WallpaperSettings() {
     if (confirmOff) {
         AlertDialog(
             onDismissRequest = { confirmOff = false },
-            containerColor = if (P.dark) P.surface else P.bg,
+            containerColor = P.surface,
             title = { Text("Turn off live wallpaper?", style = Type.title, color = P.text) },
             text = {
                 Text(
@@ -74,25 +74,18 @@ fun WallpaperSettings() {
         )
     }
 
-    Column(Modifier.padding(bottom = 24.dp)) {
-        SectionTitle("Live wallpaper", modifier = Modifier.padding(bottom = 6.dp))
-        Text(
-            "The climb, on your home or lock screen. The boulder moves whenever you finish a task.",
-            style = Type.caption, color = P.textSecondary,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        StatusRow("Home screen", placement.home)
-        Divider()
-        StatusRow("Lock screen", placement.lock)
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton(if (placement.any) "Change home or lock screen" else "Set as wallpaper") { setWallpaper(context) }
-            if (placement.any) SecondaryButton("Turn off live wallpaper") { confirmOff = true }
-        }
-        Text(
-            "Your phone asks where to show it. Some phones, Samsung among them, only allow still pictures on the lock screen.",
-            style = Type.caption, color = P.textSecondary,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
+    val where = when {
+        placement.home && placement.lock -> "Home and lock screen"
+        placement.home -> "Home screen"
+        placement.lock -> "Lock screen"
+        else -> "Off"
+    }
+    Fold(
+        "Live wallpaper", where,
+        "The boulder moves whenever you finish a task. Your phone asks where to show it; some phones, Samsung among them, only allow still pictures on the lock screen.",
+    ) {
+        PrimaryButton(if (placement.any) "Change home or lock screen" else "Set as wallpaper") { setWallpaper(context) }
+        if (placement.any) SecondaryButton("Turn off live wallpaper", Modifier.padding(top = 10.dp)) { confirmOff = true }
     }
 }
 
@@ -101,7 +94,7 @@ fun WallpaperSettings() {
 fun TimerSettings() {
     if (Build.VERSION.SDK_INT < 36) return
     val context = LocalContext.current
-    Group("Now Bar and status bar", "The focus timer can also show where your phone keeps live timers, like Samsung's Now Bar or the status bar. If it's missing there, allow live notifications for Uphill.") {
+    Fold("Now Bar and status bar", about = "The focus timer can also show where your phone keeps live timers, like Samsung's Now Bar or the status bar. If it's missing there, allow live notifications for Uphill.") {
         SecondaryButton("Open phone settings") {
             FocusNotice.askAgain()
             fun open(action: String) = runCatching { context.startActivity(Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }.isSuccess
@@ -114,17 +107,11 @@ fun TimerSettings() {
 @Composable
 fun WidgetSettings(state: AppState) {
     val context = LocalContext.current
-    Column(Modifier.padding(bottom = 8.dp)) {
-        SectionTitle("Widget", modifier = Modifier.padding(bottom = 6.dp))
-        Text(
-            "Tick off and add tasks on your home screen. Long-press the widget to get back to these options.",
-            style = Type.caption, color = P.textSecondary,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
+    Fold("Widget", about = "Tick off and add tasks on your home screen. Long-press the widget to get back to these options.", edges = false) {
         WidgetLook(state)
         val widgets = remember { AppWidgetManager.getInstance(context) }
         if (widgets.isRequestPinAppWidgetSupported) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton("Add widget to home screen") {
                     widgets.requestPinAppWidget(ComponentName(context, TaskWidgetReceiver::class.java), null, null)
                 }
@@ -133,14 +120,6 @@ fun WidgetSettings(state: AppState) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun StatusRow(label: String, on: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = Type.body, color = P.text, modifier = Modifier.weight(1f))
-        Text(if (on) "On" else "Off", style = Type.label, color = if (on) P.text else P.textSecondary)
     }
 }
 

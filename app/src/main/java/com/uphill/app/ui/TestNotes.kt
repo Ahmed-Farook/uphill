@@ -41,8 +41,8 @@ fun TestNews() {
         open = false
     }
     Dialog(onDismissRequest = ::close) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(P.surface).padding(20.dp)) {
-            Text("New in test ${BuildConfig.VERSION_NAME}", style = Type.body.copy(fontWeight = FontWeight.Bold), color = P.text)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(CARD_CORNER)).background(P.surface).padding(20.dp)) {
+            Text("New in test ${BuildConfig.VERSION_NAME}", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = P.text)
             Column(Modifier.padding(vertical = 16.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { Notes() }
             PillButton("Start testing", primary = true, onClick = ::close)
         }
@@ -53,7 +53,7 @@ fun TestNews() {
 @Composable
 fun TestSettings() {
     if (notes.isEmpty()) return
-    Group("What to test", "This is Uphill Test ${BuildConfig.VERSION_NAME}. Its tasks are separate from the ones in Uphill.") { Notes() }
+    Fold("What to test", about = "This is Uphill Test ${BuildConfig.VERSION_NAME}. Its tasks are separate from the ones in Uphill.") { Notes() }
 }
 
 @Composable

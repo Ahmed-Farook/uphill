@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -61,7 +62,6 @@ fun ReminderChoice(time: Int, past: (Int) -> Boolean, onSet: (Int) -> Unit) {
                 custom = it == null
                 if (it != null) set(it) else asked++
             },
-            track = P.surfaceStrong, thumb = if (P.dark) P.textTertiary else androidx.compose.ui.graphics.Color.White,
         )
         if (custom) {
             val focus = remember { FocusRequester() }
@@ -73,7 +73,7 @@ fun ReminderChoice(time: Int, past: (Int) -> Boolean, onSet: (Int) -> Unit) {
             }
             Row(
                 Modifier.padding(top = 8.dp).fillMaxWidth().height(if (M.desktop) 40.dp else 48.dp)
-                    .clip(RoundedCornerShape(M.corner)).background(P.surfaceStrong).padding(horizontal = 14.dp),
+                    .clip(CircleShape).background(well).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicTextField(
@@ -85,7 +85,7 @@ fun ReminderChoice(time: Int, past: (Int) -> Boolean, onSet: (Int) -> Unit) {
                         }
                     },
                     singleLine = true,
-                    textStyle = Type.body.copy(color = P.text, fontWeight = FontWeight.Bold),
+                    textStyle = Type.body.copy(color = P.text, fontWeight = FontWeight.SemiBold),
                     cursorBrush = SolidColor(P.text),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
@@ -129,7 +129,10 @@ internal fun NotificationsOff(onAsk: () -> Unit) {
 fun ReminderSettings(state: AppState) {
     val notifications = rememberNotifications()
     val hour = state.settings.eveningNudge
-    Group("Evening nudge", "One reminder, only if today's climb isn't finished. To be reminded of a single task, press \u22EF on it." + notifications.limits) {
+    Fold(
+        "Evening nudge", if (hour == 0) "Off" else "${hour - 12} PM",
+        "One reminder, only if today's climb isn't finished. To be reminded of a single task, " + (if (M.desktop) "press \u22EF on it." else "open it.") + notifications.limits,
+    ) {
         Segmented(listOf(0, 18, 19, 20, 21), hour, { if (it == 0) "Off" else "${it - 12} PM" }, {
             TaskStore.setEveningNudge(it)
             if (it != 0 && !notifications.allowed) notifications.ask()

@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -33,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +73,7 @@ fun PomodoroScreen(
     contentPadding: PaddingValues,
     showScene: Boolean,
     extras: @Composable (running: Boolean) -> Unit,
+    settings: @Composable () -> Unit,
     end: @Composable () -> Unit,
 ) {
     val focus = state.focus
@@ -94,79 +98,74 @@ fun PomodoroScreen(
     Column(Modifier.fillMaxSize().background(P.bg).verticalScroll(rememberScrollState()).padding(contentPadding)) {
         if (focus != null) {
             val clock = clockText(focus.left(now))
-            ScreenHeader(if (focus.isBreak) "Break" else "Focus", when { focus.isBreak -> "The boulder can wait. So can you."; focus.running -> "Pushing one rock at a time"; else -> "Paused. The climber waits for you." })
-            if (showScene) SceneCard(state, Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.9f))
-            Box(Modifier.fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.Center) {
-                Ring(focus.fraction(now), Modifier.size(if (M.desktop) 220.dp else 248.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ScreenHeader(if (focus.isBreak) "Break" else "Focus", if (focus.isBreak) "The boulder can wait" else focusName(state, focus)) { settings() }
+            HeroCard {
+                if (showScene) SceneView(state, Modifier.fillMaxWidth().aspectRatio(1.35f))
+                Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = if (showScene) 8.dp else 20.dp, bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         clock,
-                        style = Type.display.copy(fontSize = if (clock.length > 5) 44.sp else if (M.desktop) 48.sp else 56.sp, lineHeight = 60.sp, fontFeatureSettings = "tnum"),
-                        color = P.text,
+                        style = Type.display.copy(fontSize = if (clock.length > 5) 58.sp else 80.sp, lineHeight = 92.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (-3).sp, fontFeatureSettings = "tnum"),
+                        color = if (focus.running) P.onHero else P.heroSoft,
                     )
-                    Text(if (focus.running) "remaining" else "paused", style = Type.caption, color = P.textSecondary)
+                    if (!focus.running) Text("Paused", style = Type.label, color = P.heroSoft)
+                    Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(5.dp).clip(CircleShape).background(P.heroTrack)) {
+                        Box(Modifier.fillMaxWidth(focus.fraction(now).coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(P.accent))
+                    }
                 }
             }
-            Text(
-                focusName(state, focus),
-                style = Type.title,
-                color = P.text,
-                textAlign = TextAlign.Center,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
-            )
-            Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton(if (focus.running) "Pause" else "Resume", Modifier.weight(1f)) { if (focus.running) TaskStore.pauseFocus() else TaskStore.resumeFocus() }
+            Row(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PrimaryButton(if (focus.running) "Pause" else "Resume", Modifier.weight(1f)) { if (focus.running) TaskStore.pauseFocus() else TaskStore.resumeFocus() }
                 SecondaryButton("+$MORE_MINUTES min", Modifier.weight(1f)) { TaskStore.extendFocus() }
             }
             SecondaryButton(if (focus.isBreak) "End break" else "End session", Modifier.padding(horizontal = 16.dp)) { TaskStore.stopFocus() }
             if (!focus.isBreak) extras(true)
-            if (!notifications.allowed) Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { NotificationsOff(notifications.ask) }
+            if (!notifications.allowed) Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) { NotificationsOff(notifications.ask) }
         } else {
-            ScreenHeader("Focus", "Pick a task. The climber pushes while you work.")
+            ScreenHeader("Focus", if (tasks.isEmpty()) "Add a task first" else if (open.isEmpty()) "All done today" else "Ready when you are") { settings() }
             end()
             if (open.isEmpty()) {
-                if (showScene) SceneCard(state, Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.6f))
+                if (showScene) HeroCard { SceneView(state, Modifier.fillMaxWidth().aspectRatio(1.4f)) }
                 Text(
-                    if (tasks.isEmpty()) "Add a task on Home, then come back to focus on it."
-                    else "Every task is done today. Enjoy the view.",
+                    if (tasks.isEmpty()) "Then come back to focus on it." else "Every task is done today. Enjoy the view.",
                     style = Type.body, color = P.textSecondary,
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                 )
             } else {
-                SectionTitle("Task", modifier = Modifier.padding(bottom = 4.dp))
-                open.forEach { t ->
-                    val on = t.id == pick?.id
-                    Row(
-                        Modifier.fillMaxWidth().clickable { selected = t.id }.padding(horizontal = 20.dp, vertical = M.rowPadding + 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Radio(on)
-                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                            Text(t.title, style = Type.body, color = P.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(t.weight.label, style = Type.caption, color = P.textSecondary)
+                HeroCard { Column(Modifier.padding(20.dp)) {
+                    val name = @Composable {
+                        Text("Work on", style = Type.label.copy(fontWeight = FontWeight.Normal), color = P.heroSoft)
+                        Text(pick?.title.orEmpty(), style = Type.title, color = P.onHero, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    val time = clockText(state.settings.focusMinutes * 60_000L)
+                    val clock = @Composable {
+                        Text(time, style = Type.display.copy(fontSize = if (M.desktop || time.length > 5) 58.sp else 74.sp, lineHeight = 84.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (-3).sp, fontFeatureSettings = "tnum"), color = P.onHero)
+                    }
+                    if (M.desktop) Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { name() }; clock() }
+                    else { name(); clock() }
+                    NumberChoice(
+                        FOCUS_LENGTHS, state.settings.focusMinutes, { "$it" }, unit = "minutes", range = 1..MAX_FOCUS_MINUTES,
+                        onSet = { TaskStore.setFocusMinutes(it) },
+                    )
+                    VSpace(14.dp)
+                    PrimaryButton("Start") {
+                        pick?.let {
+                            TaskStore.startFocus(it.id, state.settings.focusMinutes)
+                            notifications.askOnce() // they tell when the time is up
                         }
                     }
-                    Divider(start = M.textStart)
-                }
-                SectionTitle("Length", modifier = Modifier.padding(top = 24.dp, bottom = 12.dp))
-                NumberChoice(
-                    FOCUS_LENGTHS, state.settings.focusMinutes, { "$it min" }, unit = "minutes", range = 1..MAX_FOCUS_MINUTES,
-                    onSet = { TaskStore.setFocusMinutes(it) }, modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                VSpace(28.dp)
-                PrimaryButton("Start ${state.settings.focusMinutes}-minute focus", Modifier.padding(horizontal = 16.dp)) {
-                    pick?.let {
-                        TaskStore.startFocus(it.id, state.settings.focusMinutes)
-                        notifications.askOnce() // they tell when the time is up
-                    }
+                } }
+                val others = open.filter { it.id != pick?.id }
+                if (others.isNotEmpty()) {
+                    SectionTitle("Or pick another", modifier = Modifier.padding(top = 22.dp, bottom = 9.dp))
+                    Rows { others.forEach { t -> LineRow(t.title, Modifier.clickable(role = Role.RadioButton) { selected = t.id }) { Text(t.weight.label, style = Type.label.copy(fontWeight = FontWeight.Normal), color = P.textSecondary) } } }
                 }
             }
-            VSpace(28.dp)
-            extras(false)
-            FocusChoices(state.settings)
+            SectionTitle("Options", modifier = Modifier.padding(top = 22.dp, bottom = 9.dp))
+            Rows {
+                FocusChoices(state.settings)
+                extras(false)
+            }
         }
-        VSpace(20.dp)
     }
 }
 
@@ -174,24 +173,21 @@ fun PomodoroScreen(
 @Composable
 private fun FocusChoices(settings: Settings) {
     val feedback = rememberFeedback()
-    Group("When time is up", if (settings.focusSound) soundNote(settings.focusAlarm) else null) {
+    Fold("Sound", if (settings.focusSound) "${settings.focusTone.label}, ${settings.focusSeconds} seconds" else "Silent", if (settings.focusSound) soundNote(settings.focusAlarm) else null) {
         Segmented(Tone.entries + null, settings.focusTone.takeIf { settings.focusSound }, { it?.label ?: "Silent" }, {
             if (it == null) { TaskStore.setFocusSound(false); feedback.hush() } else { TaskStore.setFocusTone(it); feedback.bell(it, Tone.SECONDS.first()) }
         })
         if (settings.focusSound) {
             VSpace(8.dp)
             Segmented(Tone.SECONDS, settings.focusSeconds, { "$it seconds" }, { TaskStore.setFocusSeconds(it); feedback.bell(settings.focusTone, it) })
-            if (HAS_SILENT_MODE) {
-                VSpace(8.dp)
-                Segmented(listOf(true, false), settings.focusAlarm, { if (it) "Ring even on silent" else "Not on silent" }, {
-                    TaskStore.setFocusAlarm(it)
-                    feedback.bell(settings.focusTone, Tone.SECONDS.first())
-                })
-            }
         }
     }
-    Group("Break length", "Offered when a focus session is over.") {
-        NumberChoice(listOf(5, 10, 15, 20), settings.breakMinutes, { "$it min" }, unit = "minutes", range = 1..60, onSet = { TaskStore.setBreakMinutes(it) })
+    if (settings.focusSound && HAS_SILENT_MODE) SwitchRow("Ring even on silent", settings.focusAlarm) {
+        TaskStore.setFocusAlarm(it)
+        feedback.bell(settings.focusTone, Tone.SECONDS.first())
+    }
+    Fold("Break", "${settings.breakMinutes} min", "Offered when a focus session is over.") {
+        NumberChoice(listOf(5, 10, 15, 20), settings.breakMinutes, { "$it" }, unit = "minutes", range = 1..60, onSet = { TaskStore.setBreakMinutes(it) })
     }
 }
 
@@ -201,9 +197,7 @@ fun FocusEnd(state: AppState, answered: String?, modifier: Modifier = Modifier, 
     val ended = state.ended
     val task = state.asking
     if (ended == null && answered == null) return
-    Column(
-        modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.surface).padding(16.dp),
-    ) {
+    Card(modifier.padding(bottom = 16.dp)) {
         Text(
             when { task != null -> endText(state, ended!!); ended != null -> "Break's over. Ready for the next push?"; else -> answered.orEmpty() },
             style = Type.body, color = P.text,
@@ -221,32 +215,5 @@ fun FocusEnd(state: AppState, answered: String?, modifier: Modifier = Modifier, 
                 PillButton("No break", primary = false) { onAnswered(null) }
             }
         }
-    }
-}
-
-@Composable
-private fun Radio(on: Boolean) {
-    val ring = if (on) P.primary else P.textTertiary
-    Canvas(Modifier.size(M.check)) {
-        val r = size.minDimension / 2
-        if (on) {
-            drawCircle(ring, r)
-            drawCircle(if (ring.red > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, r * 0.36f)
-        } else {
-            drawCircle(ring, r - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
-        }
-    }
-}
-
-@Composable
-private fun Ring(fraction: Float, modifier: Modifier) {
-    val track = P.surfaceStrong
-    val fill = P.accent
-    Canvas(modifier) {
-        val w = 12.dp.toPx()
-        val inset = w / 2
-        val arcSize = Size(size.width - w, size.height - w)
-        drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
-        drawArc(fill, -90f, 360f * fraction.coerceIn(0f, 1f), false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
     }
 }

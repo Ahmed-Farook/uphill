@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.uphill.app.data.GoogleCalendar
 import com.uphill.app.data.Sync
@@ -34,9 +35,10 @@ internal fun SyncSettings() {
 @Composable
 internal fun SyncGroup(sync: SyncState, onSignIn: () -> Unit, onCancel: () -> Unit, onTurnOff: () -> Unit) {
     if (!sync.on) {
-        Group(
-            "Sync",
+        Fold(
+            "Sync", "Off",
             "Keeps your tasks the same on all your devices, through your own Google Drive. Uphill gets a hidden folder there, and can't see your other files.",
+            startOpen = sync.signingIn,
         ) {
             if (sync.signingIn) SecondaryButton("Waiting for Google. Cancel?", onClick = onCancel)
             else SecondaryButton("Continue with Google", onClick = onSignIn)
@@ -56,9 +58,10 @@ internal fun CalendarSettings() {
 @Composable
 internal fun CalendarGroup(calendar: SyncState, onSignIn: () -> Unit, onCancel: () -> Unit, onTurnOff: () -> Unit) {
     if (!calendar.on) {
-        Group(
-            "Google Calendar",
+        Fold(
+            "Google Calendar", "Off",
             "Shows today's and tomorrow's events above your tasks. Uphill only reads titles and times from your main calendar. It can't change anything there, and the events stay on this device.",
+            startOpen = calendar.signingIn,
         ) {
             if (calendar.signingIn) SecondaryButton("Waiting for Google. Cancel?", onClick = onCancel)
             else SecondaryButton("Connect Google Calendar", onClick = onSignIn)
@@ -78,12 +81,10 @@ private fun AccountGroup(title: String, sync: SyncState, note: String?, news: (L
             delay(20_000)
         }
     }
-    Group(title, note) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(sync.account.ifEmpty { "On" }, style = Type.body, color = P.text)
-                Text(news(now), style = Type.caption, color = P.textSecondary, modifier = Modifier.padding(top = 2.dp))
-            }
+    val trouble = sync.problem != null
+    Fold(title, if (trouble) "" else "On", note, note = news(now), startOpen = trouble) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(sync.account.ifEmpty { "On" }, style = Type.caption, color = P.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (sync.problem == SyncProblem.SIGN_IN) PillButton("Sign in", primary = true, onClick = onSignIn)
             PillButton("Turn off", primary = false, onClick = onTurnOff)
         }

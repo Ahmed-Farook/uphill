@@ -9,7 +9,7 @@ import com.sun.jna.NativeLibrary
 import com.uphill.app.data.AppState
 import com.uphill.app.data.TaskStore
 import com.uphill.app.platform.MAC_APP
-import com.uphill.app.ui.Group
+import com.uphill.app.ui.Fold
 import com.uphill.app.ui.WidgetLook
 import java.io.File
 import java.nio.file.Files
@@ -64,11 +64,10 @@ class MacWidget(dataFolder: File) {
 
 @Composable
 fun MacWidgetSettings(state: AppState) {
-    Group(
+    Fold(
         "Widget",
-        "Ticks tasks off from your desktop, even while Uphill is closed, and + adds a new one. In the medium and large sizes, click a task's text to edit it. To add the widget, right-click the desktop, choose Edit Widgets and " +
+        about = "Ticks tasks off from your desktop, even while Uphill is closed, and + adds a new one. In the medium and large sizes, click a task's text to edit it. To add the widget, right-click the desktop, choose Edit Widgets and " +
             "search for Uphill. Needs macOS 14 or later.",
-    ) {}
-    WidgetLook(state, seeThrough = false)
-    Spacer(Modifier.height(8.dp))
+        edges = false,
+    ) { WidgetLook(state, seeThrough = false) }
 }

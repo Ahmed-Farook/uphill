@@ -1,5 +1,6 @@
 package com.uphill.app.ui
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uphill.app.BuildConfig
@@ -33,9 +33,10 @@ class MainActivity : ComponentActivity() {
             UphillTheme(state.settings.theme) {
                 // Status bar icons follow the theme: dark icons on white, light icons on black.
                 val dark = P.dark
-                val bg = P.bg.toArgb()
                 DisposableEffect(dark) {
-                    val style = if (dark) SystemBarStyle.dark(bg) else SystemBarStyle.light(bg, bg)
+                    // See-through, so that what is dimmed behind "Add a task" is dimmed to the edge.
+                    val clear = Color.TRANSPARENT
+                    val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, Color.argb(0x80, 0x1b, 0x1b, 0x1b))
                     enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                     onDispose { }
                 }
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
                         showTabs = !WindowInsets.isImeVisible,
                         widgetSettings = { WidgetSettings(state) },
                         focusExtras = { BlockSettings(running = it) },
-                        settingsExtras = { TestSettings(); TimerSettings(); WallpaperSettings() },
+                        settingsExtras = { TestSettings(); WallpaperSettings(); TimerSettings() },
                     )
                     TestNews()
                 }

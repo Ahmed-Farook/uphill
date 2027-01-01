@@ -1,8 +1,9 @@
-Block distracting apps while you focus.
-- In the Focus tab, under Block apps, choose On and pick an app or two.
-- Tap Allow on both lines and turn each one on. If your phone says it's restricted, follow the hint below them.
-- Start a session, then open a blocked app. Uphill should cover it within a second.
-- Try Back to focus, the back gesture, and Open for 1 minute. The app should close again after that minute.
-- Pause the session, or let it end. The app should open normally.
-- Lock the phone for a few minutes during a session, unlock it and try a blocked app again.
-- Check that the timer still shows and rings as before.
+A new look for the whole app.
+- Home: tap the circle to finish a task. Tap its name to open it on its own page.
+- Tap Add at the bottom, from any tab. The keyboard should open by itself.
+- Hold a task and drag it to move it.
+- Focus: pick a length, start, pause and end a session. Sound, break and Block apps are below.
+- Climbs: look at other weeks and months, and tap a day.
+- Settings is now the round button at the top right. Tap a row to open it.
+- Try it in light and dark.
+- From the widget, add a task and edit one.

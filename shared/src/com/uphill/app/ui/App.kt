@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,8 +42,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,9 +58,9 @@ import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.delay
 
-private data class Tab(val label: String, val icon: ImageVector)
+private data class Tab(val label: String, val icon: ImageVector, val chosen: ImageVector)
 
-private val TABS = listOf(Tab("Home", Icons.Home), Tab("Focus", Icons.Timer), Tab("Climbs", Icons.Flag), Tab("Settings", Icons.Tune))
+private val TABS = listOf(Tab("Home", Icons.HomeLine, Icons.HomeFull), Tab("Focus", Icons.TimerLine, Icons.TimerFull), Tab("Climbs", Icons.FlagLine, Icons.FlagFull))
 
 const val TAB_FOCUS = 1
 const val TAB_CLIMBS = 2
@@ -64,14 +73,23 @@ const val LIST_LATER = 2
 
 /** Which tab is open, held outside [App] so menus and shortcuts can change it too. */
 class Navigator(tab: Int = 0) {
-    var tab by mutableIntStateOf(tab)
+    private var current by mutableIntStateOf(tab)
+    /** Where Settings, which has no place in the bar, goes back to. */
+    private var before = 0
+    var tab: Int
+        get() = current
+        set(value) {
+            if (value == TAB_SETTINGS && current != TAB_SETTINGS) before = current
+            current = value
+            opened = null
+        }
 
-    /** Goes up each time something asks for the "Add a task" field. */
-    var addRequests by mutableIntStateOf(0)
-        private set
-
-    /** Whether Home's "Add a task" button has made way for the field. */
+    /** Whether the field for new tasks is open, over whichever tab. */
     var adding by mutableStateOf(false)
+
+    /** The task that has a phone's whole screen, and whether that is to change its name. */
+    var opened by mutableStateOf<Long?>(null)
+    var naming by mutableStateOf(false)
 
     /** Which tasks Home lists: today's, tomorrow's or later ones. */
     var list by mutableIntStateOf(LIST_TODAY)
@@ -100,8 +118,9 @@ class Navigator(tab: Int = 0) {
         tab = 0
         list = LIST_TODAY
         adding = true
-        addRequests++
     }
+
+    fun leaveSettings() { tab = before }
 
     companion object {
         val Saver = Saver<Navigator, Int>({ it.tab }, { Navigator(it) })
@@ -152,101 +171,130 @@ fun App(
         }
     }
 
-    val addFocus = remember { FocusRequester() }
-    LaunchedEffect(navigator.addRequests) {
-        if (navigator.addRequests == 0) return@LaunchedEffect
-        // Home may still be on its way in, and has no field at all once the day is full.
-        repeat(10) {
-            withFrameNanos { }
-            if (runCatching { addFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
-            delay(30)
+    val phone = !M.desktop
+    val opened = navigator.opened?.takeIf { phone }?.let { id -> state.tasks.firstOrNull { it.id == id } }
+    // Deleted, here or on another device.
+    LaunchedEffect(opened == null) { if (opened == null) navigator.opened = null }
+    LaunchedEffect(navigator.editing) {
+        val id = navigator.editing ?: return@LaunchedEffect
+        if (phone) {
+            navigator.naming = true
+            navigator.opened = id
+            navigator.editing = null
         }
     }
 
     @Composable
-    fun Screen(showScene: Boolean) {
-        val padding = PaddingValues(0.dp)
+    fun Screen(showScene: Boolean, room: Dp) {
+        val padding = PaddingValues(bottom = room)
+        val settings = @Composable { if (showScene) RoundButton(Icons.Options, "Settings") { navigator.tab = TAB_SETTINGS } }
         Crossfade(navigator.tab, animationSpec = tween(160)) { tab -> when (tab) {
-            0 -> HomeScreen(state, today, evening, navigator, padding, showScene, addFocus, onFocus = navigator::focus)
-            TAB_FOCUS -> PomodoroScreen(state, today, navigator, padding, showScene, focusExtras) { FocusEnd(state, answered) { answered = it } }
-            TAB_CLIMBS -> ClimbsScreen(state, today, navigator)
-            else -> SettingsScreen(state, padding, version, widgetSettings, settingsExtras)
+            0 -> HomeScreen(state, today, evening, navigator, padding, showScene, onFocus = navigator::focus, settings)
+            TAB_FOCUS -> PomodoroScreen(state, today, navigator, padding, showScene, focusExtras, settings) { FocusEnd(state, answered) { answered = it } }
+            TAB_CLIMBS -> ClimbsScreen(state, today, navigator, padding, settings)
+            else -> SettingsScreen(state, padding, version, if (showScene) navigator::leaveSettings else null, widgetSettings, settingsExtras)
         } }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(P.bg)) {
         if (allowTwoPane && maxWidth >= 780.dp) {
             // The tasks are what gets used, so they take the larger share.
-            val pane = (maxWidth * 0.58f).coerceIn(440.dp, 860.dp)
+            val pane = (maxWidth * 0.6f).coerceIn(460.dp, 860.dp)
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    SceneView(state, Modifier.fillMaxSize())
-                    SceneCaption(state)
-                }
                 // The window's buttons sit over the scene, so nothing here has to make room for a title bar.
-                Column(Modifier.width(pane).fillMaxHeight()) {
-                    TopTabs(navigator.tab) { navigator.tab = it }
+                Column(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp, top = 12.dp, bottom = 12.dp).clip(RoundedCornerShape(CARD_CORNER)).background(P.hero)) {
+                    SceneView(state, Modifier.weight(1f).fillMaxWidth())
+                    On(Ground.HERO) { Climb(state, Modifier.padding(horizontal = 24.dp, vertical = 18.dp)) }
+                }
+                Column(Modifier.width(pane).fillMaxHeight().padding(horizontal = 12.dp)) {
+                    TopTabs(navigator)
                     UpdateBanner(state, version)
                     if (navigator.tab == 0) FocusEnd(state, answered, Modifier.padding(top = 12.dp)) { answered = it }
-                    Box(Modifier.weight(1f)) { Screen(showScene = false) }
+                    Box(Modifier.weight(1f)) { Screen(showScene = false, 24.dp) }
                 }
             }
         } else {
+            val bar = showTabs && navigator.tab != TAB_SETTINGS
             Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = topInset)) {
                 UpdateBanner(state, version)
-                if (navigator.tab == 0) FocusEnd(state, answered) { answered = it }
-                Box(Modifier.weight(1f)) { Screen(showScene = true) }
-                if (showTabs) TabBar(navigator.tab) { navigator.tab = it }
+                if (navigator.tab == 0) FocusEnd(state, answered, Modifier.padding(top = 12.dp)) { answered = it }
+                Box(Modifier.weight(1f)) { Screen(showScene = true, if (bar) 120.dp else 40.dp) }
+            }
+            if (bar) { val place = Modifier.align(Alignment.BottomCenter); AtMost(1.1f) { TabBar(navigator, place) } }
+            if (opened != null) TaskPage(
+                state, opened, today, navigator.naming, topInset, showTabs,
+                onFocus = { navigator.focus(opened.id) }, onClose = { navigator.opened = null },
+            )
+        }
+        if (navigator.adding) {
+            // Everywhere but on another day's list, a new task is for today.
+            AddSheet(if (navigator.tab == 0) today.plusDays(navigator.list.toLong()) else today) { navigator.adding = false }
+        }
+    }
+}
+
+/** A phone's floating bar, and beside it the way to add a task from any tab. */
+@Composable
+private fun TabBar(navigator: Navigator, modifier: Modifier) {
+    Box(modifier.fillMaxWidth().background(Brush.verticalGradient(0f to P.bg.copy(alpha = 0f), 0.6f to P.bg)).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 12.dp)) {
+        Row(Modifier.widthIn(max = 460.dp).align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val shade = if (P.dark) Color.Black else P.hero
+            Row(
+                Modifier.weight(1f).height(64.dp).shadow(12.dp, CircleShape, ambientColor = shade, spotColor = shade).clip(CircleShape).background(P.surface).padding(horizontal = 8.dp).selectableGroup(),
+            ) {
+                TABS.forEachIndexed { i, t -> TabItem(t, i == navigator.tab, Modifier.weight(1f).fillMaxHeight()) { navigator.tab = i } }
+            }
+            Row(
+                Modifier.height(64.dp).shadow(12.dp, CircleShape, ambientColor = shade, spotColor = shade).clip(CircleShape).background(P.primary)
+                    .clickable(role = Role.Button) { navigator.adding = true }.padding(start = 18.dp, end = 24.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Add, null, tint = P.onPrimary, modifier = Modifier.size(22.dp))
+                Text("Add", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = P.onPrimary)
             }
         }
     }
 }
 
-/** A flat bottom bar with icons and labels; the current tab is full strength, the others grey. */
+/** The same above the pane of a wide window. */
 @Composable
-private fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(P.bg).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(P.divider))
-        Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.SpaceAround) {
-            TABS.forEachIndexed { i, t -> TabItem(t, i == selected, Modifier.weight(1f).height(64.dp)) { onSelect(i) } }
+private fun TopTabs(navigator: Navigator) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clip(CircleShape).background(P.surface).padding(4.dp).selectableGroup()) {
+            TABS.forEachIndexed { i, t ->
+                val on = i == navigator.tab
+                val color = if (on) P.text else P.textSecondary
+                Row(
+                    Modifier.clip(CircleShape).background(animateColorAsState(if (on) P.surfaceStrong else P.surface, tween(160)).value)
+                        .selectable(on, role = Role.Tab) { navigator.tab = i }.padding(horizontal = 13.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(if (on) t.chosen else t.icon, null, tint = color, modifier = Modifier.size(17.dp))
+                    Text(t.label, style = Type.label.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = color, maxLines = 1)
+                }
+            }
         }
-    }
-}
-
-/** The same tabs as a quiet row of words above the pane of a wide window. */
-@Composable
-private fun TopTabs(selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TABS.forEachIndexed { i, t ->
-            val on = i == selected
-            Text(
-                t.label,
-                style = Type.title,
-                color = animateColorAsState(if (on) P.text else P.textSecondary, tween(160)).value,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(animateColorAsState(if (on) P.surface else P.bg, tween(160)).value)
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
-            )
+        Spacer(Modifier.weight(1f))
+        RoundButton(Icons.Options, "Settings", filled = navigator.tab == TAB_SETTINGS) { navigator.tab = TAB_SETTINGS }
+        Row(
+            Modifier.height(40.dp).clip(CircleShape).background(P.primary).clickable(role = Role.Button) { navigator.adding = true }.padding(start = 12.dp, end = 17.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(Icons.Add, null, tint = P.onPrimary, modifier = Modifier.size(18.dp))
+            Text("Add a task", style = Type.label.copy(fontWeight = FontWeight.SemiBold), color = P.onPrimary, maxLines = 1)
         }
     }
 }
 
 @Composable
 private fun TabItem(tab: Tab, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val color = if (on) P.text else P.textTertiary
+    val color = if (on) P.primary else P.textSecondary
     Column(
-        modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        modifier.selectable(on, remember { MutableInteractionSource() }, indication = null, role = Role.Tab, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(tab.icon, null, tint = color, modifier = Modifier.size(24.dp))
-        Text(
-            tab.label,
-            style = Type.small.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium),
-            color = color,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        Icon(if (on) tab.chosen else tab.icon, null, tint = color, modifier = Modifier.size(23.dp))
+        Text(tab.label, style = Type.small.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium), color = color, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
     }
 }

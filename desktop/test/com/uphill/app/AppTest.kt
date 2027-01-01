@@ -64,6 +64,7 @@ class AppTest {
         rule.onNodeWithText("Add a task").performClick()
         rule.onNode(hasSetTextAction()).performTextInput("Buy milk")
         rule.onNode(hasSetTextAction()).performImeAction()
+        rule.onNode(hasSetTextAction()).performImeAction() // with nothing typed it closes
         rule.onNodeWithText("Buy milk").assertIsDisplayed()
 
         rule.onNodeWithText("Buy milk").performClick()
@@ -85,13 +86,15 @@ class AppTest {
 
         rule.onNodeWithText("Focus").performClick()
         rule.onNodeWithText("Every task is done today. Enjoy the view.").assertIsDisplayed()
-        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.onNodeWithText("Appearance").performClick()
         rule.onNodeWithText("Dark").performClick()
         assertEquals(ThemeMode.DARK, TaskStore.state.value.settings.theme)
 
         // More than ten tasks is allowed, but only that comes with a warning.
         val warning = hasText("overloaded", substring = true)
-        rule.onAllNodesWithText("Custom")[0].performScrollTo().performClick()
+        rule.onNodeWithText("Tasks per day").performScrollTo().performClick()
+        rule.onNodeWithText("Other").performScrollTo().performClick()
         val cap = rule.onNodeWithContentDescription("Number of tasks")
         cap.performTextReplacement("10")
         rule.onNode(warning).assertDoesNotExist()
@@ -102,7 +105,8 @@ class AppTest {
         assertEquals(12, TaskStore.state.value.settings.dailyCap)
 
         rule.onNodeWithText("Focus").performClick()
-        rule.onAllNodesWithText("Custom")[0].performScrollTo().performClick()
+        rule.onNodeWithText("Break").performScrollTo().performClick()
+        rule.onNodeWithText("Other").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Number of minutes").performTextReplacement("45")
         assertEquals(45, TaskStore.state.value.settings.breakMinutes)
 
@@ -111,7 +115,8 @@ class AppTest {
         TaskStore.setWidgetOpacity(40)
         TaskStore.save()
         assertEquals(TaskStore.state.value.settings, TaskStore.decode(File(folder, "uphill.json"))!!.settings)
-        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.onNodeWithText("Live wallpaper").performScrollTo().performClick()
         rule.onNodeWithText("Set as wallpaper").performScrollTo().performClick()
         assertTrue(TaskStore.state.value.settings.desktopWallpaper)
         rule.onNodeWithText("Turn off live wallpaper").assertIsDisplayed()
