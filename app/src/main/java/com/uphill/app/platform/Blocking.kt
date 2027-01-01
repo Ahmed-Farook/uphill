@@ -20,7 +20,6 @@ import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.app.ServiceCompat
-import com.uphill.app.BuildConfig
 import com.uphill.app.data.TaskStore
 import com.uphill.app.ui.BlockedActivity
 import java.util.concurrent.ConcurrentHashMap
@@ -38,8 +37,6 @@ class PhoneApp(val id: String, val name: String, val tempting: Boolean)
  * app is open and puts [BlockedActivity] in front of a blocked one. What it sees is used for that and forgotten.
  */
 object Blocking {
-    /** Only Uphill Test has it so far; see src/preview/AndroidManifest.xml. */
-    const val AVAILABLE = BuildConfig.BLOCKING
     const val PAUSE_MINUTES = 1
 
     private const val MEMORY = "blocking"
@@ -73,7 +70,6 @@ object Blocking {
 
     /** Whether apps are to be kept closed right now. */
     fun active(context: Context): Boolean {
-        if (!AVAILABLE) return false
         val choice = flow(context).value
         val session = TaskStore.state.value.focus ?: return false
         return choice.on && choice.apps.isNotEmpty() && session.running && !session.isBreak && !session.isOver(System.currentTimeMillis()) &&
@@ -87,7 +83,6 @@ object Blocking {
 
     /** Brings the service in line with the session. */
     fun follow(context: Context) {
-        if (!AVAILABLE) return
         if (active(context)) BlockService.start(context) else {
             spared.clear()
             // While paused, or in a break, the timer's notification stays.

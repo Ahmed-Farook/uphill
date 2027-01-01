@@ -17,9 +17,9 @@ android {
         applicationId = "com.uphill.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30
+        versionCode = 31
         // -PappVersion=1.0.0 builds an "old" app, to see the update banner.
-        versionName = providers.gradleProperty("appVersion").getOrElse("1.18.3")
+        versionName = providers.gradleProperty("appVersion").getOrElse("1.19.0")
         // -PupdateFeed=http://10.0.2.2:8000/update.json installs updates from there, to test that. Never set for a release.
         val feed = providers.gradleProperty("updateFeed").getOrElse("")
         buildConfigField("String", "UPDATE_FEED", "\"$feed\"")
@@ -30,8 +30,6 @@ android {
         val googleId = providers.gradleProperty("googleClientId").orElse(providers.environmentVariable("UPHILL_GOOGLE_ID")).getOrElse("")
         buildConfigField("boolean", "SYNC", "${googleId.isNotEmpty()}")
         buildConfigField("String", "TEST_NOTES", "\"\"")
-        // Blocking apps while focusing: in Uphill Test only for now, see src/preview/AndroidManifest.xml.
-        buildConfigField("boolean", "BLOCKING", "false")
         manifestPlaceholders["openFeed"] = feed.startsWith("http:") || google.startsWith("http:")
     }
 
@@ -49,7 +47,6 @@ android {
             matchingFallbacks += "release"
             applicationIdSuffix = ".test"
             versionNameSuffix = ".$testBuild"
-            buildConfigField("boolean", "BLOCKING", "true")
             if (!providers.gradleProperty("updateFeed").isPresent) {
                 buildConfigField("String", "UPDATE_FEED", "\"https://github.com/Ahmed-Farook/uphill/releases/download/test/test.json\"")
             }

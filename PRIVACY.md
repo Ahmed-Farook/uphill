@@ -13,6 +13,10 @@ Uphill has no ads and no tracking, and your tasks never pass through a server of
   which can't change anything, and for your email address, to show which account is in use. It doesn't read descriptions, places or guests,
   only your own answer to an invitation, to leave out what you declined. The events are kept on that device alone: they are not in the synced copy,
   not on the wallpaper or widgets, and AI assistants don't get them. **Turn off** deletes them.
+- **Blocking apps is off until you turn it on**, on Android only. Then Uphill needs two Android permissions: usage access, to see which app is
+  open, and display over other apps, to show its own screen in front of one you blocked. It looks only while a focus session is running,
+  and forgets what it saw straight away. Your list of blocked apps stays on that phone, and in its
+  own backup if you have that on. It isn't synced.
 - **Uphill in your browser** keeps your tasks in that browser, on that device. They are not sent anywhere unless you
   turn on syncing, and then they go straight between your browser and your own Google Drive. To keep you signed in, a small program on
   the website passes your sign-in between your browser and Google. It never receives your tasks or events and stores nothing: the sign-in is kept

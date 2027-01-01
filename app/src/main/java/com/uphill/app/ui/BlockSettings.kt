@@ -53,7 +53,6 @@ import kotlinx.coroutines.withContext
 /** In the Focus tab: which apps to keep closed. While a session is [running], only that it does. */
 @Composable
 fun BlockSettings(running: Boolean) {
-    if (!Blocking.AVAILABLE) return
     val context = LocalContext.current
     val choice by remember { Blocking.choice(context) }.collectAsState()
     var sees by remember { mutableStateOf(Blocking.canSee(context)) }
