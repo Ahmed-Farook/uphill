@@ -1,23 +1,23 @@
 {
-  "tag_name": "v1.19.0",
-  "body": "A fresh new look everywhere, and Android can block distracting apps while you focus.",
+  "tag_name": "v1.19.1",
+  "body": "You can now support Uphill with a coffee or a chai, from the cup beside Settings.",
   "assets": [
     {
       "name": "Uphill-Android.apk",
-      "digest": "sha256:00fc7a0308b2993f20ec10dc5609547326ce6b9dd220197c3a36008f56544bfe"
+      "digest": "sha256:1b8d28aac6278f129524a77c8d448e3e0d43a00b9779878b7f04a4e9c9b070f3"
     },
     {
       "name": "Uphill-Windows.exe",
-      "digest": "sha256:5dd60bf87ec966e33546ecb642b18c16e13f662b36606539c4d364cc44ba5d42"
+      "digest": "sha256:8e215e387ab3f795b1df46cb7e30bea36a73e1d416495cde675eefe84547c9b1"
     },
     {
       "name": "Uphill-Mac-Apple-Silicon.dmg",
-      "digest": "sha256:021498438fec017c91b464fcd3b83924dad30da1b1b77e0f79f0ed4938f5d6e1"
+      "digest": "sha256:822a3689ef987d464da22907a9f2e52497656bb163db4f782db0f116f218de45"
     },
     {
       "name": "Uphill-Mac-Intel.dmg",
-      "digest": "sha256:6c6329e3274f8faf847be90e1e534f56b8569780a77754ad3efd1d1b37694463"
+      "digest": "sha256:3f00f6e0f57e2a27bb58b71a06b9013db7299f44cf13518dd2a9587742b60dd3"
     }
   ],
-  "signature": "VslTbh3CBJ0tZLPUvTUL/jDtctygyAZVuqYjvnH5cb13CiDYrdwB2u0TivZglV3psHwFbRn1GDNDj3aIkRikCg=="
+  "signature": "pG8DTJyujwBCfQCllJLeTmFvIqFed1pWK61K3Hl+LDXNJqBPf2Kwoab1qpLNJW/RpX5gDj2y2xmDxcR62sHkDg=="
 }
