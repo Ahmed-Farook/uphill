@@ -46,8 +46,9 @@ main { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
 .tabs [aria-current] { color: var(--text); font-weight: 650; }
 #open { display: flex; align-items: center; gap: 8px; padding: 0 23px 0 19px; border-radius: 99px; background: var(--ink); color: var(--on-ink); font-weight: 600; box-shadow: var(--lift); white-space: nowrap; }
 #open span { display: none; }
-#options { position: absolute; z-index: 4; top: calc(18px + env(safe-area-inset-top)); right: 16px; }
-body[data-view=settings] #options, body[data-view=task] #options { display: none; }
+#options, #support { position: absolute; z-index: 4; top: calc(18px + env(safe-area-inset-top)); right: 16px; }
+#support { right: 70px; }
+body:is([data-view=settings], [data-view=task]) :is(#options, #support) { display: none; }
 
 .days { display: flex; align-items: center; gap: 2px; padding: 18px 24px 10px 16px; }
 .days button { min-height: 44px; padding: 0 15px; border-radius: 99px; font-size: 14px; font-weight: 500; color: var(--soft); }
@@ -250,7 +251,7 @@ body[data-adding] .toast { bottom: auto; top: calc(20px + env(safe-area-inset-to
   /* The title comes first, then the scene: the title is drawn in the space above it. */
   body[data-scene] .view { margin-top: 112px; flex: none; }
   body[data-scene] .head { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top); }
-  .head:not(:has(.back)) { padding-right: 76px; }
+  .head:not(:has(.back)) h1 { min-height: 42px; padding-right: 106px; }
   /* What scrolls under the floating bar fades out. */
   body:not([data-view=task])::after { content: ""; position: fixed; z-index: 3; inset: auto 0 0; height: calc(96px + env(safe-area-inset-bottom)); background: linear-gradient(#0000, var(--bg) 80%); pointer-events: none; }
 }
@@ -262,15 +263,17 @@ body[data-adding] .toast { bottom: auto; top: calc(20px + env(safe-area-inset-to
   .view canvas { flex: 1; min-height: 0; height: auto; }
   .score { padding: 8px 12px 0; }
   .pane { padding: 16px clamp(8px, 2.5vw, 36px); max-width: 820px; width: 100%; }
-  .pane { display: grid; grid-template-columns: auto 1fr auto; align-content: start; align-items: center; column-gap: 10px; }
+  .pane { display: grid; grid-template-columns: auto 1fr auto auto; align-content: start; align-items: center; column-gap: 10px; }
   .bar { display: contents; }
   main { grid-column: 1 / -1; min-width: 0; }
   .tabs { display: flex; box-shadow: none; padding: 4px; margin-left: 16px; }
   .tabs a { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 15px; font-size: 14px; }
   .tabs svg { width: 18px; height: 18px; }
   .tabs [aria-current] { background: var(--strong); }
-  #options { position: static; grid-row: 1; grid-column: 2; justify-self: end; width: 44px; height: 44px; }
-  #open { grid-row: 1; grid-column: 3; margin-right: 16px; }
+  #options, #support { position: static; grid-row: 1; grid-column: 3; width: 44px; height: 44px; }
+  #support { grid-column: 2; justify-self: end; }
+  #open { grid-row: 1; grid-column: 4; margin-right: 16px; }
+  body #support.round { display: grid; }
   body[data-view=settings] #options { display: grid; background: var(--strong); box-shadow: inset 0 0 0 2px var(--ink); }
   body[data-view=settings] .back { display: none; }
   #open { min-height: 44px; font-size: 14px; box-shadow: none; }

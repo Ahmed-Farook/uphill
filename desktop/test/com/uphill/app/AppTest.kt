@@ -86,6 +86,7 @@ class AppTest {
 
         rule.onNodeWithText("Focus").performClick()
         rule.onNodeWithText("Every task is done today. Enjoy the view.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Support Uphill").assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").performClick()
         rule.onNodeWithText("Appearance").performClick()
         rule.onNodeWithText("Dark").performClick()

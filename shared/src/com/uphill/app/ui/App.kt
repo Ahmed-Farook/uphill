@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.uphill.app.data.AppState
@@ -61,6 +62,8 @@ import kotlinx.coroutines.delay
 private data class Tab(val label: String, val icon: ImageVector, val chosen: ImageVector)
 
 private val TABS = listOf(Tab("Home", Icons.HomeLine, Icons.HomeFull), Tab("Focus", Icons.TimerLine, Icons.TimerFull), Tab("Climbs", Icons.FlagLine, Icons.FlagFull))
+
+const val SUPPORT_PAGE = "https://getuphill.vercel.app/support/"
 
 const val TAB_FOCUS = 1
 const val TAB_CLIMBS = 2
@@ -187,7 +190,12 @@ fun App(
     @Composable
     fun Screen(showScene: Boolean, room: Dp) {
         val padding = PaddingValues(bottom = room)
-        val settings = @Composable { if (showScene) RoundButton(Icons.Options, "Settings") { navigator.tab = TAB_SETTINGS } }
+        val settings = @Composable {
+            if (showScene) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SupportButton()
+                RoundButton(Icons.Options, "Settings") { navigator.tab = TAB_SETTINGS }
+            }
+        }
         Crossfade(navigator.tab, animationSpec = tween(160)) { tab -> when (tab) {
             0 -> HomeScreen(state, today, evening, navigator, padding, showScene, onFocus = navigator::focus, settings)
             TAB_FOCUS -> PomodoroScreen(state, today, navigator, padding, showScene, focusExtras, settings) { FocusEnd(state, answered) { answered = it } }
@@ -256,6 +264,13 @@ private fun TabBar(navigator: Navigator, modifier: Modifier) {
     }
 }
 
+/** Opens the website's page with the ways to tip, so those can change without a new version. Google Play doesn't allow such a link. */
+@Composable
+private fun SupportButton() {
+    val links = LocalUriHandler.current
+    RoundButton(Icons.Cup, "Support Uphill") { runCatching { links.openUri(SUPPORT_PAGE) } }
+}
+
 /** The same above the pane of a wide window. */
 @Composable
 private fun TopTabs(navigator: Navigator) {
@@ -275,6 +290,7 @@ private fun TopTabs(navigator: Navigator) {
             }
         }
         Spacer(Modifier.weight(1f))
+        SupportButton()
         RoundButton(Icons.Options, "Settings", filled = navigator.tab == TAB_SETTINGS) { navigator.tab = TAB_SETTINGS }
         Row(
             Modifier.height(40.dp).clip(CircleShape).background(P.primary).clickable(role = Role.Button) { navigator.adding = true }.padding(start = 12.dp, end = 17.dp),

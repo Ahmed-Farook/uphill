@@ -58,6 +58,7 @@ class BlockedActivity : ComponentActivity() {
             }
             BackHandler { leave() }
             UphillTheme(state.settings.theme) {
+                ThemedBars()
                 val session = state.focus
                 Column(
                     Modifier.fillMaxSize().background(P.bg).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),

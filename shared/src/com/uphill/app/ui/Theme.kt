@@ -62,6 +62,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -304,6 +305,7 @@ object Icons {
         pathFillType = PathFillType.EvenOdd, fill = SolidColor(Color.Black),
     ).build()
     val Options = line("options", "M4,7.5h8.9M17.5,7.5H20M4,16.5h2.5M11.1,16.5H20M12.9,7.5a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0M6.5,16.5a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0")
+    val Cup = line("cup", "M5,8.6h11v6.1a4.6,4.6 0 0,1 -4.6,4.6H9.6A4.6,4.6 0 0,1 5,14.7zM16,10.3h1.3a2.5,2.5 0 0,1 0,5H16M8.4,3.2v2.3M12.6,3.2v2.3")
     val Check = icon("check", "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z")
     val Close = icon("close", "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")
     val Add = icon("add", "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")
@@ -458,15 +460,23 @@ fun RoundButton(icon: ImageVector, label: String, filled: Boolean = false, onCli
 /** The name of a screen, and in the same size but softer the one thing to know about it. */
 @Composable
 fun ScreenHeader(title: String, subtitle: String? = null, beside: String? = null, trailing: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = if (M.desktop) 18.dp else 14.dp, bottom = 18.dp), verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Row {
+    Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = if (M.desktop) 18.dp else 14.dp, bottom = 18.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Row(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(title, style = Type.display, color = P.text, modifier = Modifier.alignByBaseline())
-                if (beside != null) Text(beside, style = Type.body, color = P.textSecondary, maxLines = 1, modifier = Modifier.padding(start = 10.dp).alignByBaseline())
+                if (beside != null) {
+                    // Half a date would be wrong, so large letters on a small phone leave it out.
+                    var cut by remember(beside) { mutableStateOf(false) }
+                    Text(
+                        beside, style = Type.body, color = P.textSecondary, maxLines = 1, onTextLayout = { cut = it.hasVisualOverflow },
+                        modifier = Modifier.padding(start = 10.dp).alignByBaseline().alpha(if (cut) 0f else 1f),
+                    )
+                }
             }
-            if (subtitle != null) Text(subtitle, style = Type.display.copy(fontWeight = FontWeight.Light), color = P.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            trailing()
         }
-        trailing()
+        // Under the buttons, where it has the whole width.
+        if (subtitle != null) Text(subtitle, style = Type.display.copy(fontWeight = FontWeight.Light), color = P.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

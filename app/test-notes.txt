@@ -1,5 +1,4 @@
-Clearer buttons on a task's page, and the date beside Today.
-- Tap a task's name. Every day and Move to tomorrow are wider, in a warm color with an icon.
-- Try both, and on a repeating task try Skip today and Stop repeating.
-- Home: check that the date beside Today is right.
-- Finish every task of a day: your streak shows at the right, under the hill.
+A small cup beside Settings opens a page where people can buy you a coffee or a chai.
+- Tap the cup at the top right on Home, Focus and Climbs. Your browser should open the page.
+- On that page, try both buttons and check that they open your own pages.
+- Set Uphill to dark and your phone to light, then open a blocked app during a focus session: the clock at the top should be easy to read.

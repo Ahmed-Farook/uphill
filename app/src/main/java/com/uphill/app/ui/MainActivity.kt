@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -31,15 +32,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by TaskStore.state.collectAsStateWithLifecycle()
             UphillTheme(state.settings.theme) {
-                // Status bar icons follow the theme: dark icons on white, light icons on black.
-                val dark = P.dark
-                DisposableEffect(dark) {
-                    // See-through, so that what is dimmed behind "Add a task" is dimmed to the edge.
-                    val clear = Color.TRANSPARENT
-                    val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, Color.argb(0x80, 0x1b, 0x1b, 0x1b))
-                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                    onDispose { }
-                }
+                ThemedBars()
                 LifecycleResumeEffect(Unit) {
                     FocusNotice.hush() // opened to see what is ringing
                     TaskStore.settle()
@@ -64,5 +57,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/** The phone's own icons at the edges follow the app's theme: dark on light, light on dark. */
+@Composable
+fun ComponentActivity.ThemedBars() {
+    val dark = P.dark
+    DisposableEffect(dark) {
+        // See-through, so that what is dimmed behind "Add a task" is dimmed to the edge.
+        val clear = Color.TRANSPARENT
+        val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, Color.argb(0x80, 0x1b, 0x1b, 0x1b))
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        onDispose { }
     }
 }
